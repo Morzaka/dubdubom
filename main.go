@@ -12,7 +12,6 @@ import (
 	"flag"
 	"fmt"
 	"html/template"
-	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -90,13 +89,10 @@ func (b *builder) templates() (*template.Template, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The logo is not in the repository yet; without it the name is text.
-	_, logoErr := fs.Stat(assets, "static/root/logo.webp")
 	return template.New("").Funcs(template.FuncMap{
 		"todo":     b.todo,
 		"works":    b.works,
 		"newWorks": b.newWorks,
-		"hasLogo":  func() bool { return logoErr == nil },
 		"home": func() []Work {
 			s, d := b.works("skhody"), b.works("dveri")
 			if len(s) == 0 {

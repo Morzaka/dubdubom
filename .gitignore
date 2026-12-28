@@ -2,7 +2,6 @@
 /.wrangler/
 /.dev.vars
 /photos/
-/static/root/logo.webp
 # secrets
 .env*
 *.key
