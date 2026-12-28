@@ -50,8 +50,6 @@ var hidden = map[string]string{
 	"1O8nPAtzm7dvBJeVSodjpSARZzwFIyaiq": "not our work",
 	"1TbhCh3AAOIkYRLOpj8d1-NvFwLUNdfWK": "catalogue picture",
 	"0BxSDKLv_aQhDbEpwdVhYSlY0Y0U":      "catalogue picture",
-	"1HClqxB76WZE_trbZ-0obmYGxyGQpfb8l": "origin unclear",
-	"143EAuyMGVpA-nzoI8SlagSIYvvPKlpSv": "origin unclear",
 	"1cHoacGyKUhB0M22dn90LdcgWYu_L3-2l": "person in the frame",
 	"17Lj6PEwuu_2jdVxmS9I49BHcrvVcYVHv": "person in the frame",
 	"1cgmCy7_19FanGG6D5r5OE1GR8Ijh2yeC": "close-up of a defect",
