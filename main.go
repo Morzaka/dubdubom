@@ -188,7 +188,25 @@ func (b *builder) site() (map[string][]byte, error) {
 		robots = "User-agent: *\nDisallow: /\n"
 	}
 	files["robots.txt"] = []byte(robots)
-	return files, err
+	if err != nil {
+		return nil, err
+	}
+	return files, addRootFiles(files)
+}
+
+// addRootFiles copies static/root (the site icons) to the top of the site.
+func addRootFiles(files map[string][]byte) error {
+	const dir = "static/root"
+	entries, err := assets.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if files[e.Name()], err = assets.ReadFile(dir + "/" + e.Name()); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // previewPage renders all pages into one document that switches on the hash.
