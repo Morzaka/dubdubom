@@ -18,11 +18,12 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@400;600;700&amp;display=swap">
 <style>{{css}}</style>
+<script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
 </head>
 <body>
 <header>
 <a class="logo" href="/"><img src="/logo.webp" width="905" height="230" alt="{{.Brand}}"></a>
-<nav aria-label="Головне меню">{{$cur := .Slug}}{{range .Pages}}{{if .Menu}}<a href="{{.Path}}"{{if eq .Slug $cur}} aria-current="page"{{end}}>{{.Menu}}</a>{{end}}{{end}}</nav>
+<nav aria-label="Головне меню">{{$cur := .Slug}}{{$parent := .Parent}}{{$known := .Description}}{{range .Pages}}{{if .Menu}}<a href="{{.Path}}"{{if and $known (eq .Slug $cur)}} aria-current="page"{{else if and $parent (eq .Slug $parent)}} aria-current="true"{{end}}>{{.Menu}}</a>{{end}}{{end}}</nav>
 <a class="call" href="tel:{{.Tel}}">{{.Phone}}</a>
 </header>
 <main>{{.Body}}</main>
