@@ -1,0 +1,297 @@
+// Command dubdubom generates the static site dubdubom.com.ua.
+//
+//	go run . -out public            draft build, open questions are highlighted
+//	go run . -out public -release   fails while any open question remains
+//	go run . -preview preview.html  all pages in one file, for review
+package main
+
+import (
+	"bytes"
+	"embed"
+	"encoding/xml"
+	"errors"
+	"flag"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"log"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+//go:embed templates static
+var assets embed.FS
+
+const (
+	baseURL = "https://www.dubdubom.com.ua"
+	brand   = "Дуб Дубом"
+	phone   = "097 353 0191"
+	tel     = "+380973530191"
+	email   = "dubdubomv@gmail.com"
+
+	// Prices confirmed on 2026-12-28. The workshop quotes a step at 192 USD;
+	// converted at the National Bank rate of 44.82 and rounded.
+	stepPrice = "8600 грн"
+	doorPrice = "8000 грн"
+)
+
+// Page is one page of the site. Slug is empty for the home page.
+type Page struct {
+	Slug, Menu, Title, Description string
+}
+
+var pages = []Page{
+	{"", "", "Дерев'яні сходи та двері на замовлення, Львів", "Дерев'яні сходи й двері на замовлення: міряємо, виготовляємо, фарбуємо та встановлюємо. Львів і околиці, майстерня в Пустомитах. Телефон " + phone + "."},
+	{"skhody", "Сходи", "Дубові сходи на замовлення у Львові: види й монтаж", "Сходи з дуба та ясеня за вашими розмірами. З ясеня від " + stepPrice + " за сходинку з монтажем. Львів та околиці. Телефон " + phone + "."},
+	{"obshyvka-betonnykh-skhodiv", "", "Обшивка бетонних сходів деревом, Львів", "Обшивка бетонних сходів деревом у Львові та околицях: вирівнювання, сходинки, бічні частини, фарбування. Телефон " + phone + "."},
+	{"dveri", "Двері", "Дерев'яні двері на замовлення у Львові", "Двері з дерева та МДФ за розміром вашого отвору. Комплект з МДФ від " + doorPrice + " «під ключ». Львів та околиці. Телефон " + phone + "."},
+	{"mebli", "Меблі", "Дерев'яні меблі на замовлення, Львів", "Комоди, столи та інші меблі з дерева за вашими розмірами. Майстерня в Пустомитах під Львовом. Телефон " + phone + "."},
+	{"roboty", "Наші роботи", "Фото наших сходів і дверей", "Фото сходів, дверей і меблів, які ми зробили у своїй майстерні в Пустомитах під Львовом."},
+	{"tsina", "Ціна", "Від чого залежить ціна дерев'яних сходів", "Що входить у ціну дерев'яних сходів: замір, деревина, виготовлення, фарбування, монтаж. І як зробити їх дешевшими."},
+	{"kontakty", "Контакти", "Контакти майстерні у Пустомитах", "Телефон " + phone + ". Столярна майстерня в Пустомитах, працюємо у Львові та околицях."},
+}
+
+// redirects maps the paths of the old Google Sites pages to the new ones.
+var redirects = [][2]string{
+	{"/головна", "/"},
+	{"/фото", "/roboty/"},
+	{"/статті", "/tsina/"},
+	{"/контакти", "/kontakty/"},
+}
+
+func (p Page) path() string {
+	if p.Slug == "" {
+		return "/"
+	}
+	return "/" + p.Slug + "/"
+}
+
+func (p Page) templateName() string {
+	if p.Slug == "" {
+		return "home"
+	}
+	return p.Slug
+}
+
+type builder struct {
+	preview, release bool
+	photos           []string
+	todos            []string
+}
+
+type view struct {
+	Page
+	Brand, Phone, Tel, Email, Canonical string
+	StepPrice, DoorPrice                string
+	Body                                template.HTML
+	Pages                               []Page
+	Photos                              []string
+	Preview, Draft                      bool
+	Schema                              any
+}
+
+func (b *builder) link(slug string) (template.URL, error) {
+	i := slices.IndexFunc(pages, func(p Page) bool { return p.Slug == slug })
+	if i < 0 {
+		return "", fmt.Errorf("link to unknown page %q", slug)
+	}
+	if b.preview {
+		return template.URL("#" + pages[i].templateName()), nil
+	}
+	return template.URL(pages[i].path()), nil
+}
+
+// todo marks a fact that the workshop has not confirmed yet.
+func (b *builder) todo(q string) template.HTML {
+	b.todos = append(b.todos, q)
+	return template.HTML(`<mark>уточнити: ` + template.HTMLEscapeString(q) + `</mark>`)
+}
+
+func (b *builder) view(p Page) view {
+	return view{
+		Page: p, Brand: brand, Phone: phone, Tel: tel, Email: email,
+		StepPrice: stepPrice, DoorPrice: doorPrice,
+		Canonical: baseURL + p.path(), Pages: pages, Photos: b.photos,
+		Preview: b.preview, Draft: !b.release,
+		Schema: map[string]any{
+			"@context": "https://schema.org", "@type": "HomeAndConstructionBusiness",
+			"name": brand, "url": baseURL + "/", "telephone": tel, "email": email,
+			"address": map[string]string{
+				"@type": "PostalAddress", "addressLocality": "Пустомити",
+				"addressRegion": "Львівська область", "addressCountry": "UA",
+			},
+			"areaServed": []string{"Львів", "Пустомити", "Львівська область"},
+		},
+	}
+}
+
+func (b *builder) templates() (*template.Template, error) {
+	css, err := assets.ReadFile("static/style.css")
+	if err != nil {
+		return nil, err
+	}
+	return template.New("").Funcs(template.FuncMap{
+		"link":   b.link,
+		"todo":   b.todo,
+		"stairs": stairsSVG,
+		"css":    func() template.CSS { return template.CSS(css) },
+	}).ParseFS(assets, "templates/*.html")
+}
+
+func render(t *template.Template, name string, data any) ([]byte, error) {
+	var buf bytes.Buffer
+	err := t.ExecuteTemplate(&buf, name, data)
+	return buf.Bytes(), err
+}
+
+// site renders every page and returns the files to publish by path.
+func (b *builder) site() (map[string][]byte, error) {
+	t, err := b.templates()
+	if err != nil {
+		return nil, err
+	}
+	files := map[string][]byte{}
+	for _, p := range pages {
+		v := b.view(p)
+		body, err := render(t, p.templateName(), v)
+		if err != nil {
+			return nil, err
+		}
+		v.Body = template.HTML(body)
+		if files[filepath.Join(p.Slug, "index.html")], err = render(t, "layout", v); err != nil {
+			return nil, err
+		}
+	}
+	if b.release && len(b.todos) > 0 {
+		return nil, fmt.Errorf("%d open questions remain:\n- %s", len(b.todos), strings.Join(b.todos, "\n- "))
+	}
+	files["sitemap.xml"], err = sitemap()
+	files["_redirects"] = redirectRules()
+	robots := "User-agent: *\nAllow: /\nSitemap: " + baseURL + "/sitemap.xml\n"
+	if !b.release {
+		robots = "User-agent: *\nDisallow: /\n"
+	}
+	files["robots.txt"] = []byte(robots)
+	return files, err
+}
+
+// previewPage renders all pages into one document that switches on the hash.
+func (b *builder) previewPage() ([]byte, error) {
+	t, err := b.templates()
+	if err != nil {
+		return nil, err
+	}
+	var body bytes.Buffer
+	for _, p := range pages {
+		html, err := render(t, p.templateName(), b.view(p))
+		if err != nil {
+			return nil, err
+		}
+		fmt.Fprintf(&body, "<div class=\"page\" id=\"p-%s\">%s</div>\n", p.templateName(), html)
+	}
+	v := b.view(pages[0])
+	v.Body = template.HTML(body.String())
+	return render(t, "layout", v)
+}
+
+func sitemap() ([]byte, error) {
+	type u struct {
+		Loc string `xml:"loc"`
+	}
+	set := struct {
+		XMLName xml.Name `xml:"http://www.sitemaps.org/schemas/sitemap/0.9 urlset"`
+		URLs    []u      `xml:"url"`
+	}{}
+	for _, p := range pages {
+		set.URLs = append(set.URLs, u{baseURL + p.path()})
+	}
+	out, err := xml.MarshalIndent(set, "", "  ")
+	return append([]byte(xml.Header), out...), err
+}
+
+func redirectRules() []byte {
+	var buf bytes.Buffer
+	for _, r := range redirects {
+		escaped := (&url.URL{Path: r[0]}).EscapedPath()
+		for _, from := range []string{r[0], r[0] + "/", escaped, escaped + "/"} {
+			fmt.Fprintf(&buf, "%s %s 301\n", from, r[1])
+		}
+	}
+	return buf.Bytes()
+}
+
+func photoNames(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, e := range entries {
+		switch strings.ToLower(filepath.Ext(e.Name())) {
+		case ".jpg", ".jpeg", ".png", ".webp":
+			names = append(names, e.Name())
+		}
+	}
+	return names, nil
+}
+
+func write(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, data, 0o644)
+}
+
+func run() error {
+	out := flag.String("out", "public", "output directory")
+	photoDir := flag.String("photos", "photos", "directory with photos of finished work")
+	release := flag.Bool("release", false, "fail while open questions remain and allow indexing")
+	preview := flag.String("preview", "", "write all pages to this single file instead")
+	flag.Parse()
+
+	b := &builder{preview: *preview != "", release: *release}
+	if b.preview {
+		page, err := b.previewPage()
+		if err != nil {
+			return err
+		}
+		return write(*preview, page)
+	}
+	var err error
+	if b.photos, err = photoNames(*photoDir); err != nil {
+		return err
+	}
+	files, err := b.site()
+	if err != nil {
+		return err
+	}
+	for name, data := range files {
+		if err := write(filepath.Join(*out, name), data); err != nil {
+			return err
+		}
+	}
+	for _, name := range b.photos {
+		data, err := os.ReadFile(filepath.Join(*photoDir, name))
+		if err != nil {
+			return err
+		}
+		if err := write(filepath.Join(*out, "photos", name), data); err != nil {
+			return err
+		}
+	}
+	log.Printf("%d pages, %d photos, %d open questions", len(pages), len(b.photos), len(b.todos))
+	return nil
+}
+
+func main() {
+	log.SetFlags(0)
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
