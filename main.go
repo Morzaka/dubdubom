@@ -79,7 +79,8 @@ func (p Page) templateName() string {
 
 type builder struct {
 	preview, release bool
-	photos           []string
+	photoDir         string
+	used             map[string]bool // photos to publish
 	todos            []string
 }
 
@@ -89,15 +90,8 @@ type view struct {
 	StepPrice, DoorPrice                string
 	Body                                template.HTML
 	Pages                               []Page
-	Photos                              []string
 	Preview, Draft                      bool
 	Schema                              any
-}
-
-// Latest is the same view with only the newest photos, for the home page.
-func (v view) Latest() view {
-	v.Photos = v.Photos[:min(6, len(v.Photos))]
-	return v
 }
 
 func (b *builder) link(slug string) (template.URL, error) {
@@ -121,7 +115,7 @@ func (b *builder) view(p Page) view {
 	return view{
 		Page: p, Brand: brand, Phone: phone, Tel: tel, Email: email,
 		StepPrice: stepPrice, DoorPrice: doorPrice,
-		Canonical: baseURL + p.path(), Pages: pages, Photos: b.photos,
+		Canonical: baseURL + p.path(), Pages: pages,
 		Preview: b.preview, Draft: !b.release,
 		Schema: map[string]any{
 			"@context": "https://schema.org", "@type": "HomeAndConstructionBusiness",
@@ -144,7 +138,19 @@ func (b *builder) templates() (*template.Template, error) {
 		"link":   b.link,
 		"todo":   b.todo,
 		"stairs": stairsSVG,
-		"css":    func() template.CSS { return template.CSS(css) },
+		"works":  b.works,
+		"home": func() []Work {
+			s, d := b.works("skhody"), b.works("dveri")
+			if len(s) == 0 {
+				return nil
+			}
+			return append(s[1:min(5, len(s))], d[:min(2, len(d))]...)
+		},
+		"drive": b.fromDrive,
+		"first": func(n int, w []Work) []Work {
+			return w[:min(n, len(w))]
+		},
+		"css": func() template.CSS { return template.CSS(css) },
 	}).ParseFS(assets, "templates/*.html")
 }
 
@@ -261,28 +267,24 @@ func write(path string, data []byte) error {
 func run() error {
 	out := flag.String("out", "public", "output directory")
 	photoDir := flag.String("photos", "photos", "directory with photos of finished work")
-	sync := flag.Bool("sync", false, "replace the photos with the newest ones from Google Drive, needs GOOGLE_API_KEY")
+	sync := flag.Bool("sync", false, "download the newest photos from Google Drive, needs GOOGLE_API_KEY")
 	limit := flag.Int("limit", 60, "how many of the newest photos -sync downloads")
 	release := flag.Bool("release", false, "fail while open questions remain and allow indexing")
 	preview := flag.String("preview", "", "write all pages to this single file instead")
 	flag.Parse()
 
 	if *sync {
-		if err := syncPhotos(*photoDir, *limit, log.Printf); err != nil {
+		if err := syncPhotos(filepath.Join(*photoDir, driveDir), *limit, log.Printf); err != nil {
 			return err
 		}
 	}
-	b := &builder{preview: *preview != "", release: *release}
+	b := &builder{preview: *preview != "", release: *release, photoDir: *photoDir, used: map[string]bool{}}
 	if b.preview {
 		page, err := b.previewPage()
 		if err != nil {
 			return err
 		}
 		return write(*preview, page)
-	}
-	var err error
-	if b.photos, err = photoNames(*photoDir); err != nil {
-		return err
 	}
 	files, err := b.site()
 	if err != nil {
@@ -293,7 +295,7 @@ func run() error {
 			return err
 		}
 	}
-	for _, name := range b.photos {
+	for name := range b.used {
 		data, err := os.ReadFile(filepath.Join(*photoDir, name))
 		if err != nil {
 			return err
@@ -302,7 +304,7 @@ func run() error {
 			return err
 		}
 	}
-	log.Printf("%d pages, %d photos, %d open questions", len(pages), len(b.photos), len(b.todos))
+	log.Printf("%d pages, %d photos, %d open questions", len(pages), len(b.used), len(b.todos))
 	return nil
 }
 

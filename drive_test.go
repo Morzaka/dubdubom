@@ -14,7 +14,8 @@ import (
 	"time"
 )
 
-// fakeDrive serves two pages of the main folder and one subfolder.
+// fakeDrive serves the main folder, two pages of the folder for the site and
+// one subfolder of it.
 func fakeDrive(t *testing.T) *drive {
 	mux := http.NewServeMux()
 	srv := httptest.NewServer(mux)
@@ -31,10 +32,12 @@ func fakeDrive(t *testing.T) *drive {
 		q, keys := r.FormValue("q"), r.Header.Get("X-Goog-Drive-Resource-Keys")
 		page := map[string]any{}
 		switch {
-		case strings.HasPrefix(q, "'"+driveFolder+"' in parents") && keys == driveFolder+"/"+driveResourceKey && r.FormValue("pageToken") == "":
+		case strings.HasPrefix(q, "'"+driveFolder+"' in parents") && keys == driveFolder+"/"+driveResourceKey:
+			page["files"] = []driveFile{photo("private", 25), {ID: "other", Name: "Двері", MimeType: folderType}, {ID: "site", Name: "для сайту ", MimeType: folderType, ResourceKey: "s"}}
+		case strings.HasPrefix(q, "'site' in parents") && keys == "site/s" && r.FormValue("pageToken") == "":
 			page["nextPageToken"] = "2"
 			page["files"] = []driveFile{photo("old", 1), {ID: "sub", MimeType: folderType, ResourceKey: "k"}}
-		case strings.HasPrefix(q, "'"+driveFolder+"' in parents") && r.FormValue("pageToken") == "2":
+		case strings.HasPrefix(q, "'site' in parents") && r.FormValue("pageToken") == "2":
 			page["files"] = []driveFile{photo("new", 20), {ID: "nothumb", MimeType: "image/png", CreatedTime: day(21)}, photo("../evil", 22)}
 		case strings.HasPrefix(q, "'sub' in parents") && keys == "sub/k":
 			page["files"] = []driveFile{photo("mid", 10)}
