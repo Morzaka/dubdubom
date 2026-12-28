@@ -12,17 +12,28 @@
 <p>Ми невелика столярна майстерня в Пустомитах під Львовом. Робимо сходи та двері з дерева за вашими розмірами, переважно з дуба. Самі міряємо, виготовляємо, фарбуємо і встановлюємо.</p>
 <div class="btns"><a class="btn" href="tel:{{.Tel}}">Подзвонити {{.Phone}}</a><a class="btn alt" href="/roboty/">Подивитися роботи</a></div>
 </div>{{range first 1 (works "skhody")}}<img src="/photos/{{.Src}}" alt="{{.Caption}}">{{else}}<div class="ph">Тут буде фото сходів</div>{{end}}</section>
-<section class="band"><h2>Що ми робимо</h2><div class="three">
-<div><h3>Сходи</h3><p>Повністю дерев'яні або обшивка бетонних сходів і металевого каркаса.</p><p><a href="/skhody/">Дубові сходи</a><br><a href="/obshyvka-betonnykh-skhodiv/">Обшивка бетонних сходів</a></p></div>
-<div><h3>Двері</h3><p>З дерева різних порід або з МДФ, за розміром вашого отвору.</p><p><a href="/dveri/">Двері на замовлення</a></p></div>
-<div><h3>Меблі</h3><p>Комоди, столи та інші окремі замовлення.</p><p><a href="/mebli/">Про меблі</a></p></div>
-</div></section>
-<section class="band pale"><h2>Як ми працюємо</h2><ol class="steps">
+<section class="build pale"><h2>Як ми працюємо</h2>
+<div class="scene"><canvas tabindex="0" role="img" aria-label="Тривимірна модель сходів. Її можна повертати стрілками вліво і вправо."></canvas>
+<form><fieldset><legend>Колір дерева</legend>
+<label style="--tone:#d8b483"><input type="radio" name="tone" value="#d8b483">Світлий</label>
+<label style="--tone:#b98650"><input type="radio" name="tone" value="#b98650">Натуральний</label>
+<label style="--tone:#94562e"><input type="radio" name="tone" value="#94562e" checked>Медовий</label>
+<label style="--tone:#6d3f22"><input type="radio" name="tone" value="#6d3f22">Горіховий</label>
+<label style="--tone:#3b241a"><input type="radio" name="tone" value="#3b241a">Темний</label></fieldset>
+<label class="white"><input type="checkbox" name="white" checked>Білі підсходинки й балясини</label>
+<small>Крутіть сходи пальцем або мишкою. Кольори для прикладу, точний відтінок підберемо разом.</small></form></div>
+<ol class="steps">
 <li>Ви телефонуєте й розповідаєте, що потрібно.</li>
 <li>Ми приїжджаємо, міряємо і радимо, що підійде.</li>
 <li>Разом обираємо модель, породу дерева й колір, після чого рахуємо ціну.</li>
 <li>Виготовляємо й фарбуємо в майстерні.</li>
 <li>Привозимо та встановлюємо.</li></ol></section>
+<script src="/stairs.js" defer></script>
+<section class="band"><h2>Що ми робимо</h2><div class="three">
+<div><h3>Сходи</h3><p>Повністю дерев'яні або обшивка бетонних сходів і металевого каркаса.</p><p><a href="/skhody/">Дубові сходи</a><br><a href="/obshyvka-betonnykh-skhodiv/">Обшивка бетонних сходів</a></p></div>
+<div><h3>Двері</h3><p>З дерева різних порід або з МДФ, за розміром вашого отвору.</p><p><a href="/dveri/">Двері на замовлення</a></p></div>
+<div><h3>Меблі</h3><p>Комоди, столи та інші окремі замовлення.</p><p><a href="/mebli/">Про меблі</a></p></div>
+</div></section>
 <section class="band"><h2>Наші роботи</h2>{{template "gallery" (home)}}<p style="margin-top:20px"><a href="/roboty/">Усі роботи</a></p></section>
 <section class="band pale"><h2>Де працюємо</h2><p>Львів, Пустомити та околиці. Якщо ви далі, зателефонуйте, і ми скажемо, чи зможемо приїхати.</p></section>
 {{template "callband" .}}{{end}}
