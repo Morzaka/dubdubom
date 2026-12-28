@@ -1,10 +1,13 @@
 {
 	// The name must match the Worker's name in the Cloudflare dashboard.
 	"name": "dubdubom",
+	"main": "worker.js",
 	"compatibility_date": "2026-12-01",
 	"workers_dev": true,
 	"preview_urls": false,
+	"triggers": { "crons": ["0 3 * * *"] }, // UTC; worker.js rebuilds the site
 	"assets": {
+		"binding": "ASSETS",
 		"directory": "./public",
 		"not_found_handling": "404-page"
 	}
