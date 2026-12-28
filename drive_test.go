@@ -14,8 +14,9 @@ import (
 	"time"
 )
 
-// fakeDrive serves the main folder, two pages of the folder for the site and
-// one subfolder of it.
+const hiddenID = "1cgmCy7_19FanGG6D5r5OE1GR8Ijh2yeC"
+
+// fakeDrive serves two pages of the workshop's folder and one subfolder.
 func fakeDrive(t *testing.T) *drive {
 	mux := http.NewServeMux()
 	srv := httptest.NewServer(mux)
@@ -23,11 +24,6 @@ func fakeDrive(t *testing.T) *drive {
 	day := func(d int) time.Time { return time.Date(2026, 12, d, 0, 0, 0, 0, time.UTC) }
 	photo := func(id string, d int) driveFile {
 		return driveFile{ID: id, Name: id, MimeType: "image/heic", CreatedTime: day(d), ThumbnailLink: srv.URL + "/thumb/" + id + "=s220"}
-	}
-	selectedPhoto := func(id string, d int) driveFile {
-		f := photo(id, d)
-		f.Name = "skhody-01.jpg"
-		return f
 	}
 	mux.HandleFunc("/files", func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Goog-Api-Key") != "secret" || strings.Contains(r.URL.RawQuery, "secret") {
@@ -37,15 +33,15 @@ func fakeDrive(t *testing.T) *drive {
 		q, keys := r.FormValue("q"), r.Header.Get("X-Goog-Drive-Resource-Keys")
 		page := map[string]any{}
 		switch {
-		case strings.HasPrefix(q, "'"+driveFolder+"' in parents") && keys == driveFolder+"/"+driveResourceKey:
-			page["files"] = []driveFile{photo("private", 25), {ID: "other", Name: "Двері", MimeType: folderType}, {ID: "site", Name: "для сайту ", MimeType: folderType, ResourceKey: "s"}}
-		case strings.HasPrefix(q, "'site' in parents") && keys == "site/s" && r.FormValue("pageToken") == "":
+		case strings.HasPrefix(q, "'"+driveFolder+"' in parents") && keys == driveFolder+"/"+driveResourceKey && r.FormValue("pageToken") == "":
 			page["nextPageToken"] = "2"
-			page["files"] = []driveFile{photo("old", 1), {ID: "sub", MimeType: folderType, ResourceKey: "k"}}
-		case strings.HasPrefix(q, "'site' in parents") && r.FormValue("pageToken") == "2":
-			page["files"] = []driveFile{photo("new", 20), {ID: "nothumb", MimeType: "image/png", CreatedTime: day(21)}, photo("../evil", 22)}
+			page["files"] = []driveFile{photo("old", 1), photo(hiddenID, 27), {ID: "sub", Name: "Сходи", MimeType: folderType, ResourceKey: "k"}}
+		case strings.HasPrefix(q, "'"+driveFolder+"' in parents") && r.FormValue("pageToken") == "2":
+			web := photo("web", 26)
+			web.Name = "getImage (3).jpg"
+			page["files"] = []driveFile{photo("new", 20), {ID: "nothumb", MimeType: "image/png", CreatedTime: day(21)}, photo("../evil", 22), web}
 		case strings.HasPrefix(q, "'sub' in parents") && keys == "sub/k":
-			page["files"] = []driveFile{photo("mid", 10), selectedPhoto("a", 0), selectedPhoto("b", -1)}
+			page["files"] = []driveFile{photo("mid", 10), photo(selected["skhody"][0].DriveID, 0)}
 		default:
 			http.Error(w, "unexpected "+q, http.StatusBadRequest)
 			return
