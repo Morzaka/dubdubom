@@ -10,6 +10,7 @@ import (
 	"image/jpeg"
 	_ "image/png"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -126,8 +127,9 @@ func (d *drive) get(req *http.Request) (io.ReadCloser, error) {
 	return res.Body, nil
 }
 
-// images collects the images of a folder and its subfolders, newest first.
-func (d *drive) images(ctx context.Context, folder, resourceKey string) ([]driveFile, error) {
+// images collects the images of a folder and its subfolders, newest first,
+// without the hidden ones.
+func (d *drive) images(ctx context.Context, folder, resourceKey string, logf func(string, ...any)) ([]driveFile, error) {
 	var images []driveFile
 	queue := []driveFile{{ID: folder, ResourceKey: resourceKey}}
 	seen := map[string]bool{folder: true}
@@ -143,6 +145,10 @@ func (d *drive) images(ctx context.Context, folder, resourceKey string) ([]drive
 				continue
 			}
 			seen[f.ID] = true
+			if why, hide := hidden[f.ID]; hide {
+				logf("not shown: %q (%s): %s", f.Name, f.ID, why)
+				continue
+			}
 			if f.MimeType != folderType {
 				images = append(images, f)
 			} else if queue = append(queue, f); len(seen)-len(images) > maxFolders {
@@ -156,10 +162,25 @@ func (d *drive) images(ctx context.Context, folder, resourceKey string) ([]drive
 	return images, nil
 }
 
+// apply returns the part of img inside the crop.
+func (c crop) apply(img image.Image) image.Image {
+	sub, ok := img.(interface {
+		SubImage(image.Rectangle) image.Image
+	})
+	if c == (crop{}) || !ok {
+		return img
+	}
+	b := img.Bounds()
+	at := func(size int, f float64) int { return int(math.Round(float64(size) * f)) }
+	return sub.SubImage(image.Rect(
+		b.Min.X+at(b.Dx(), c.left), b.Min.Y+at(b.Dy(), c.top),
+		b.Min.X+at(b.Dx(), c.right), b.Min.Y+at(b.Dy(), c.bottom)))
+}
+
 // download saves a web-sized copy. Google renders it, which also covers HEIC
 // photos from phones. Encoding it again drops all metadata, such as the
 // location of a client's home.
-func (d *drive) download(ctx context.Context, f driveFile, path string) error {
+func (d *drive) download(ctx context.Context, f driveFile, c crop, path string) error {
 	if f.ThumbnailLink == "" {
 		return errors.New("Drive has no preview of it yet")
 	}
@@ -177,6 +198,7 @@ func (d *drive) download(ctx context.Context, f driveFile, path string) error {
 	if err != nil {
 		return err
 	}
+	img = c.apply(img)
 	out, err := os.Create(path)
 	if err != nil {
 		return err
@@ -188,16 +210,12 @@ func (d *drive) download(ctx context.Context, f driveFile, path string) error {
 	return out.Close()
 }
 
-// publishable drops hidden photos from images, sorted newest first, and cuts
-// the rest to limit. The selected photos stay however old they are.
+// publishable drops pictures saved from the web from images, sorted newest
+// first, and cuts the rest to limit. The selected photos stay however old they are.
 func publishable(images []driveFile, limit int, logf func(string, ...any)) []driveFile {
 	var kept []driveFile
 	for _, f := range images {
-		if why, hide := hidden[f.ID]; hide {
-			logf("not shown: %q (%s): %s", f.Name, f.ID, why)
-			continue
-		}
-		if selectedFile(f.ID) == "" {
+		if _, ok := selectedWork(f.ID); !ok {
 			if downloaded.MatchString(f.Name) {
 				logf("not shown: %q (%s): named like a picture from the web", f.Name, f.ID)
 				continue
@@ -215,7 +233,7 @@ func publishable(images []driveFile, limit int, logf func(string, ...any)) []dri
 // sync replaces dir with the newest photos from Drive. On any failure to read
 // the folder, or if it yields no photos, dir stays as it was.
 func (d *drive) sync(ctx context.Context, dir string, limit int, logf func(string, ...any)) error {
-	images, err := d.images(ctx, driveFolder, driveResourceKey)
+	images, err := d.images(ctx, driveFolder, driveResourceKey, logf)
 	if err != nil {
 		return err
 	}
@@ -235,10 +253,11 @@ func (d *drive) sync(ctx context.Context, dir string, limit int, logf func(strin
 	for _, f := range images {
 		// The date first, so that sorting by name is sorting by age.
 		name := f.CreatedTime.UTC().Format("20060102-150405") + "-" + f.ID + ".jpg"
-		if selected := selectedFile(f.ID); selected != "" {
-			name = selected
+		w, ok := selectedWork(f.ID)
+		if ok {
+			name = w.Src
 		}
-		if err := d.download(ctx, f, filepath.Join(tmp, name)); err != nil {
+		if err := d.download(ctx, f, w.Crop, filepath.Join(tmp, name)); err != nil {
 			logf("skipped photo %q: %v", f.Name, err)
 			os.Remove(filepath.Join(tmp, name))
 			continue
