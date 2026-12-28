@@ -45,6 +45,23 @@ type drive struct {
 	client   *http.Client
 }
 
+func newDrive(api, key string) *drive {
+	return &drive{api: api, key: key, client: &http.Client{
+		Timeout: time.Minute,
+		// Go repeats custom headers after a redirect, so the key could reach
+		// another host.
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if req.Header.Get("X-Goog-Api-Key") != "" {
+				return errors.New("Drive API answered with a redirect")
+			}
+			if len(via) >= 5 {
+				return errors.New("too many redirects")
+			}
+			return nil
+		},
+	}}
+}
+
 var (
 	safeID    = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 	thumbSize = regexp.MustCompile(`=s\d+$`)
@@ -99,7 +116,11 @@ func (d *drive) get(req *http.Request) (io.ReadCloser, error) {
 	if res.StatusCode != http.StatusOK {
 		msg, _ := io.ReadAll(io.LimitReader(res.Body, 500))
 		res.Body.Close()
-		return nil, fmt.Errorf("%s: %s", res.Status, msg)
+		text := string(msg)
+		if d.key != "" {
+			text = strings.ReplaceAll(text, d.key, "[key]")
+		}
+		return nil, fmt.Errorf("%s: %s", res.Status, text)
 	}
 	return res.Body, nil
 }
@@ -218,6 +239,6 @@ func syncPhotos(dir string, limit int, logf func(string, ...any)) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
-	d := &drive{api: driveAPI, key: key, client: &http.Client{Timeout: time.Minute}}
+	d := newDrive(driveAPI, key)
 	return d.sync(ctx, dir, limit, logf)
 }

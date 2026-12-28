@@ -1,3 +1,9 @@
 /public/
 /preview.html
 /photos/
+# secrets
+.env*
+*.key
+*.pem
+*credentials*.json
+*secret*

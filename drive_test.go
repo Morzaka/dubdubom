@@ -51,7 +51,7 @@ func fakeDrive(t *testing.T) *drive {
 		}
 		jpeg.Encode(w, image.NewGray(image.Rect(0, 0, 8, 6)), nil)
 	})
-	return &drive{api: srv.URL + "/files", key: "secret", client: srv.Client()}
+	return newDrive(srv.URL+"/files", "secret")
 }
 
 func TestSync(t *testing.T) {
@@ -88,5 +88,37 @@ func TestSyncKeepsPhotosOnFailure(t *testing.T) {
 	}
 	if got, _ := photoNames(dir); !slices.Equal(got, []string{"keep.jpg"}) {
 		t.Errorf("photos = %v after a failed sync", got)
+	}
+}
+
+func TestKeyStaysPrivate(t *testing.T) {
+	const key = "AIza-test-key"
+	leaked := false
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		leaked = true
+	}))
+	defer other.Close()
+	for name, handler := range map[string]http.HandlerFunc{
+		"echoed in error": func(w http.ResponseWriter, r *http.Request) {
+			http.Error(w, "bad key "+r.Header.Get("X-Goog-Api-Key"), http.StatusBadRequest)
+		},
+		"redirect": func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, other.URL, http.StatusFound)
+		},
+		"dropped connection": func(w http.ResponseWriter, r *http.Request) {
+			panic(http.ErrAbortHandler)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv := httptest.NewServer(handler)
+			defer srv.Close()
+			_, err := newDrive(srv.URL, key).list(t.Context(), "folder", "")
+			if err == nil {
+				t.Fatal("no error")
+			}
+			if strings.Contains(err.Error(), key) || leaked {
+				t.Errorf("key leaked, error: %v", err)
+			}
+		})
 	}
 }
