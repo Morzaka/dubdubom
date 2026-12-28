@@ -1,8 +1,6 @@
 package main
 
 import (
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 )
@@ -12,15 +10,14 @@ type Work struct {
 	Src, Caption string
 
 	// For selected photos: the id of the original on Drive and the part of it
-	// to show, as fractions of its size. No crop shows all of it.
+	// to show, as fractions of its size. A zero crop shows all of it.
 	DriveID string
 	Crop    crop
 }
 
 type crop struct{ left, top, right, bottom float64 }
 
-// selected lists the photos picked by hand, best first, by page. The files
-// live in the photos directory. New photos from Drive come after them.
+// selected lists the photos picked by hand, best first, by page.
 var selected = map[string][]Work{
 	"skhody": {
 		{Src: "skhody-01.jpg", Caption: "Поворотні сходи з білими підсходинками та фігурною огорожею", DriveID: "1VVdMfmo_bLepjvLkkcizG7bFMHrmAMO3"},
@@ -83,71 +80,32 @@ var hidden = map[string]string{
 // downloaded matches the names of pictures saved from the web.
 var downloaded = regexp.MustCompile(`(?i)^(getimage|download)\b`)
 
-// selectedWork finds a selected photo by the id of its original.
-func selectedWork(driveID string) (Work, bool) {
-	for _, works := range selected {
-		for _, w := range works {
-			if w.DriveID == driveID {
-				return w, true
-			}
-		}
+func findSelected(match func(Work) bool) (Work, bool) {
+	all := slices.Concat(selected["skhody"], selected["dveri"])
+	if i := slices.IndexFunc(all, match); i >= 0 {
+		return all[i], true
 	}
 	return Work{}, false
 }
 
-func isSelected(name string) bool {
-	for _, works := range selected {
-		if slices.ContainsFunc(works, func(w Work) bool { return w.Src == name }) {
-			return true
-		}
-	}
-	return false
-}
-
-// works returns the selected photos of a page that are present in the photos
-// directory, put there by hand or by -sync.
+// works returns the selected photos of a page that have been downloaded.
 func (b *builder) works(slug string) []Work {
 	var works []Work
 	for _, w := range selected[slug] {
-		for _, name := range []string{w.Src, driveDir + "/" + w.Src} {
-			if _, err := os.Stat(filepath.Join(b.photoDir, name)); err == nil {
-				b.used[name] = true
-				works = append(works, Work{Src: b.photoURL(name), Caption: w.Caption})
-				break
-			}
+		if slices.Contains(b.photos, w.Src) {
+			works = append(works, w)
 		}
 	}
 	return works
 }
 
-// fromDrive returns the other photos that -sync downloaded, newest first.
-func (b *builder) fromDrive() ([]Work, error) {
-	names, err := photoNames(filepath.Join(b.photoDir, driveDir))
+// newWorks returns the other downloaded photos, newest first.
+func (b *builder) newWorks() []Work {
 	var works []Work
-	for _, name := range names {
-		if isSelected(name) {
-			continue // shown with its caption by works
+	for _, name := range b.photos {
+		if _, ok := findSelected(func(w Work) bool { return w.Src == name }); !ok {
+			works = append(works, Work{Src: name, Caption: "Робота майстерні " + brand})
 		}
-		b.used[driveDir+"/"+name] = true
-		works = append(works, Work{Src: b.photoURL(driveDir + "/" + name), Caption: "Робота майстерні " + brand})
 	}
-	return works, err
-}
-
-// logo returns the header picture, or "" to show the name as text: the file
-// is not in the repository.
-func (b *builder) logo() string {
-	const name = "logo.webp"
-	if _, err := os.Stat(filepath.Join(b.photoDir, name)); err != nil {
-		return ""
-	}
-	b.used[name] = true
-	return b.photoURL(name)
-}
-
-func (b *builder) photoURL(name string) string {
-	if b.preview {
-		return "photos/" + name
-	}
-	return "/photos/" + name
+	return works
 }

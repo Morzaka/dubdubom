@@ -2,28 +2,27 @@
 //
 //	go run . -out public            draft build, open questions are highlighted
 //	go run . -out public -release   fails while any open question remains
-//	go run . -preview preview.html  all pages in one file, for review
-//	go run . -sync                  first download photos from Google Drive
+//	go run . -out public -sync      first downloads photos from Google Drive
 package main
 
 import (
 	"bytes"
+	"cmp"
 	"embed"
-	"encoding/xml"
-	"errors"
 	"flag"
 	"fmt"
 	"html/template"
 	"io/fs"
 	"log"
-	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 )
 
-//go:embed templates static
+// Files that start with an underscore are embedded only when named.
+//
+//go:embed templates static static/root/_redirects
 var assets embed.FS
 
 const (
@@ -55,33 +54,19 @@ var pages = []Page{
 	{"kontakty", "Контакти", "Контакти майстерні у Пустомитах", "Телефон " + phone + ". Столярна майстерня в Пустомитах, працюємо у Львові та околицях."},
 }
 
-// redirects maps the paths of the old Google Sites pages to the new ones.
-var redirects = [][2]string{
-	{"/головна", "/"},
-	{"/фото", "/roboty/"},
-	{"/статті", "/tsina/"},
-	{"/контакти", "/kontakty/"},
-}
-
-func (p Page) path() string {
+// Path is the address of the page on the site.
+func (p Page) Path() string {
 	if p.Slug == "" {
 		return "/"
 	}
 	return "/" + p.Slug + "/"
 }
 
-func (p Page) templateName() string {
-	if p.Slug == "" {
-		return "home"
-	}
-	return p.Slug
-}
-
 type builder struct {
-	preview, release bool
-	photoDir         string
-	used             map[string]bool // photos to publish
-	todos            []string
+	release  bool
+	photoDir string
+	photos   []string // file names, newest first
+	todos    []string
 }
 
 type view struct {
@@ -90,19 +75,8 @@ type view struct {
 	StepPrice, DoorPrice                string
 	Body                                template.HTML
 	Pages                               []Page
-	Preview, Draft                      bool
+	Draft                               bool
 	Schema                              any
-}
-
-func (b *builder) link(slug string) (template.URL, error) {
-	i := slices.IndexFunc(pages, func(p Page) bool { return p.Slug == slug })
-	if i < 0 {
-		return "", fmt.Errorf("link to unknown page %q", slug)
-	}
-	if b.preview {
-		return template.URL("#" + pages[i].templateName()), nil
-	}
-	return template.URL(pages[i].path()), nil
 }
 
 // todo marks a fact that the workshop has not confirmed yet.
@@ -111,12 +85,38 @@ func (b *builder) todo(q string) template.HTML {
 	return template.HTML(`<mark>уточнити: ` + template.HTMLEscapeString(q) + `</mark>`)
 }
 
-func (b *builder) view(p Page) view {
-	return view{
+func (b *builder) templates() (*template.Template, error) {
+	css, err := assets.ReadFile("static/style.css")
+	if err != nil {
+		return nil, err
+	}
+	// The logo is not in the repository yet; without it the name is text.
+	_, logoErr := fs.Stat(assets, "static/root/logo.webp")
+	return template.New("").Funcs(template.FuncMap{
+		"todo":     b.todo,
+		"works":    b.works,
+		"newWorks": b.newWorks,
+		"hasLogo":  func() bool { return logoErr == nil },
+		"home": func() []Work {
+			s, d := b.works("skhody"), b.works("dveri")
+			if len(s) == 0 {
+				return nil
+			}
+			return append(s[1:min(5, len(s))], d[:min(2, len(d))]...)
+		},
+		"first": func(n int, w []Work) []Work {
+			return w[:min(n, len(w))]
+		},
+		"css": func() template.CSS { return template.CSS(css) },
+	}).ParseFS(assets, "templates/*.html")
+}
+
+// page renders the named template inside the layout.
+func (b *builder) page(t *template.Template, p Page, name string, draft bool) ([]byte, error) {
+	v := view{
 		Page: p, Brand: brand, Phone: phone, Tel: tel, Email: email,
 		StepPrice: stepPrice, DoorPrice: doorPrice,
-		Canonical: baseURL + p.path(), Pages: pages,
-		Preview: b.preview, Draft: !b.release,
+		Canonical: baseURL + p.Path(), Pages: pages, Draft: draft,
 		Schema: map[string]any{
 			"@context": "https://schema.org", "@type": "HomeAndConstructionBusiness",
 			"name": brand, "url": baseURL + "/", "telephone": tel, "email": email,
@@ -127,229 +127,109 @@ func (b *builder) view(p Page) view {
 			"areaServed": []string{"Львів", "Пустомити", "Львівська область"},
 		},
 	}
-}
-
-func (b *builder) templates() (*template.Template, error) {
-	css, err := assets.ReadFile("static/style.css")
-	if err != nil {
+	var body, out bytes.Buffer
+	if err := t.ExecuteTemplate(&body, name, v); err != nil {
 		return nil, err
 	}
-	return template.New("").Funcs(template.FuncMap{
-		"link":   b.link,
-		"todo":   b.todo,
-		"stairs": stairsSVG,
-		"works":  b.works,
-		"logo":   b.logo,
-		"home": func() []Work {
-			s, d := b.works("skhody"), b.works("dveri")
-			if len(s) == 0 {
-				return nil
-			}
-			return append(s[1:min(5, len(s))], d[:min(2, len(d))]...)
-		},
-		"drive": b.fromDrive,
-		"first": func(n int, w []Work) []Work {
-			return w[:min(n, len(w))]
-		},
-		"css": func() template.CSS { return template.CSS(css) },
-	}).ParseFS(assets, "templates/*.html")
-}
-
-func render(t *template.Template, name string, data any) ([]byte, error) {
-	var buf bytes.Buffer
-	err := t.ExecuteTemplate(&buf, name, data)
-	return buf.Bytes(), err
+	v.Body = template.HTML(body.String())
+	err := t.ExecuteTemplate(&out, "layout", v)
+	return out.Bytes(), err
 }
 
 // site renders every page and returns the files to publish by path.
 func (b *builder) site() (map[string][]byte, error) {
+	files := map[string][]byte{}
+	photos, err := filepath.Glob(filepath.Join(b.photoDir, "*.jpg"))
+	if err != nil {
+		return nil, err
+	}
+	slices.Reverse(photos) // names start with a date
+	for _, path := range photos {
+		name := filepath.Base(path)
+		b.photos = append(b.photos, name)
+		if files["photos/"+name], err = os.ReadFile(path); err != nil {
+			return nil, err
+		}
+	}
 	t, err := b.templates()
 	if err != nil {
 		return nil, err
 	}
-	files := map[string][]byte{}
 	for _, p := range pages {
-		v := b.view(p)
-		body, err := render(t, p.templateName(), v)
-		if err != nil {
-			return nil, err
-		}
-		v.Body = template.HTML(body)
-		if files[filepath.Join(p.Slug, "index.html")], err = render(t, "layout", v); err != nil {
+		if files[filepath.Join(p.Slug, "index.html")], err = b.page(t, p, cmp.Or(p.Slug, "home"), !b.release); err != nil {
 			return nil, err
 		}
 	}
-	if files["404.html"], err = b.notFound(t); err != nil {
+	// Cloudflare answers unknown addresses with this page.
+	if files["404.html"], err = b.page(t, Page{Title: "Сторінку не знайдено"}, "notfound", true); err != nil {
 		return nil, err
 	}
 	if b.release && len(b.todos) > 0 {
 		return nil, fmt.Errorf("%d open questions remain:\n- %s", len(b.todos), strings.Join(b.todos, "\n- "))
 	}
-	files["sitemap.xml"], err = sitemap()
-	files["_redirects"] = redirectRules()
-	files["_headers"] = headerRules(b.release)
-	robots := "User-agent: *\nAllow: /\nSitemap: " + baseURL + "/sitemap.xml\n"
-	if !b.release {
-		robots = "User-agent: *\nDisallow: /\n"
-	}
-	files["robots.txt"] = []byte(robots)
+	files["sitemap.xml"] = sitemap()
+	files["robots.txt"], files["_headers"] = indexing(b.release)
+
+	const root = "static/root" // copied to the top of the site
+	entries, err := assets.ReadDir(root)
 	if err != nil {
 		return nil, err
-	}
-	return files, addRootFiles(files)
-}
-
-// addRootFiles copies static/root (the site icons) to the top of the site.
-func addRootFiles(files map[string][]byte) error {
-	const dir = "static/root"
-	entries, err := assets.ReadDir(dir)
-	if err != nil {
-		return err
 	}
 	for _, e := range entries {
-		if files[e.Name()], err = assets.ReadFile(dir + "/" + e.Name()); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// notFound renders the page that Cloudflare answers unknown addresses with.
-func (b *builder) notFound(t *template.Template) ([]byte, error) {
-	v := b.view(Page{Title: "Сторінку не знайдено"})
-	v.Draft = true // noindex
-	body, err := render(t, "notfound", v)
-	if err != nil {
-		return nil, err
-	}
-	v.Body = template.HTML(body)
-	return render(t, "layout", v)
-}
-
-// headerRules keeps drafts, and always the technical workers.dev address, out
-// of search results.
-func headerRules(release bool) []byte {
-	rules := "https://:worker.:account.workers.dev/*\n  X-Robots-Tag: noindex\n"
-	if !release {
-		rules = "/*\n  X-Robots-Tag: noindex\n"
-	}
-	return []byte(rules)
-}
-
-// previewPage renders all pages into one document that switches on the hash.
-func (b *builder) previewPage() ([]byte, error) {
-	t, err := b.templates()
-	if err != nil {
-		return nil, err
-	}
-	var body bytes.Buffer
-	for _, p := range pages {
-		html, err := render(t, p.templateName(), b.view(p))
-		if err != nil {
+		if files[e.Name()], err = assets.ReadFile(root + "/" + e.Name()); err != nil {
 			return nil, err
 		}
-		fmt.Fprintf(&body, "<div class=\"page\" id=\"p-%s\">%s</div>\n", p.templateName(), html)
 	}
-	v := b.view(pages[0])
-	v.Body = template.HTML(body.String())
-	return render(t, "layout", v)
+	return files, nil
 }
 
-func sitemap() ([]byte, error) {
-	type u struct {
-		Loc string `xml:"loc"`
+// indexing returns robots.txt and the Cloudflare headers that keep drafts, and
+// always the technical workers.dev address, out of search results.
+func indexing(release bool) (robots, headers []byte) {
+	if !release {
+		return []byte("User-agent: *\nDisallow: /\n"), []byte("/*\n  X-Robots-Tag: noindex\n")
 	}
-	set := struct {
-		XMLName xml.Name `xml:"http://www.sitemaps.org/schemas/sitemap/0.9 urlset"`
-		URLs    []u      `xml:"url"`
-	}{}
-	for _, p := range pages {
-		set.URLs = append(set.URLs, u{baseURL + p.path()})
-	}
-	out, err := xml.MarshalIndent(set, "", "  ")
-	return append([]byte(xml.Header), out...), err
+	return []byte("User-agent: *\nAllow: /\nSitemap: " + baseURL + "/sitemap.xml\n"),
+		[]byte("https://:worker.:account.workers.dev/*\n  X-Robots-Tag: noindex\n")
 }
 
-func redirectRules() []byte {
+func sitemap() []byte {
 	var buf bytes.Buffer
-	for _, r := range redirects {
-		escaped := (&url.URL{Path: r[0]}).EscapedPath()
-		for _, from := range []string{r[0], r[0] + "/", escaped, escaped + "/"} {
-			fmt.Fprintf(&buf, "%s %s 301\n", from, r[1])
-		}
+	buf.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n" + `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">` + "\n")
+	for _, p := range pages {
+		fmt.Fprintf(&buf, "  <url><loc>%s</loc></url>\n", baseURL+p.Path())
 	}
+	buf.WriteString("</urlset>\n")
 	return buf.Bytes()
-}
-
-// photoNames lists the photos in dir, newest first: names start with a date.
-func photoNames(dir string) ([]string, error) {
-	entries, err := os.ReadDir(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var names []string
-	for _, e := range entries {
-		switch strings.ToLower(filepath.Ext(e.Name())) {
-		case ".jpg", ".jpeg", ".png", ".webp":
-			names = append(names, e.Name())
-		}
-	}
-	slices.Sort(names)
-	slices.Reverse(names)
-	return names, nil
-}
-
-func write(path string, data []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(path, data, 0o644)
 }
 
 func run() error {
 	out := flag.String("out", "public", "output directory")
-	photoDir := flag.String("photos", "photos", "directory with photos of finished work")
-	sync := flag.Bool("sync", false, "download the newest photos from Google Drive, needs GOOGLE_API_KEY")
-	limit := flag.Int("limit", 25, "how many of the newest photos -sync downloads besides the selected ones")
+	sync := flag.Bool("sync", false, "download photos from Google Drive, needs GOOGLE_API_KEY")
 	release := flag.Bool("release", false, "fail while open questions remain and allow indexing")
-	preview := flag.String("preview", "", "write all pages to this single file instead")
 	flag.Parse()
 
+	const photoDir = "photos"
 	if *sync {
-		if err := syncPhotos(filepath.Join(*photoDir, driveDir), *limit, log.Printf); err != nil {
+		if err := syncPhotos(photoDir); err != nil {
 			return err
 		}
 	}
-	b := &builder{preview: *preview != "", release: *release, photoDir: *photoDir, used: map[string]bool{}}
-	if b.preview {
-		page, err := b.previewPage()
-		if err != nil {
-			return err
-		}
-		return write(*preview, page)
-	}
+	b := &builder{release: *release, photoDir: photoDir}
 	files, err := b.site()
 	if err != nil {
 		return err
 	}
 	for name, data := range files {
-		if err := write(filepath.Join(*out, name), data); err != nil {
+		path := filepath.Join(*out, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(path, data, 0o644); err != nil {
 			return err
 		}
 	}
-	for name := range b.used {
-		data, err := os.ReadFile(filepath.Join(*photoDir, name))
-		if err != nil {
-			return err
-		}
-		if err := write(filepath.Join(*out, "photos", name), data); err != nil {
-			return err
-		}
-	}
-	log.Printf("%d pages, %d photos, %d open questions", len(pages), len(b.used), len(b.todos))
+	log.Printf("%d pages, %d photos, %d open questions", len(pages), len(b.photos), len(b.todos))
 	return nil
 }
 

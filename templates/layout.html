@@ -3,9 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-{{if .Preview}}<title>Чернетка сайту Дуб Дубом</title>
-<meta name="claude:search" content="Чернетка сайту столярної майстерні: сходи, двері та меблі з дерева. Вісім сторінок в одному файлі, перемикаються через меню. Дубовий фон угорі, фото сходів і дверей, жовті позначки на місцях, які треба уточнити.">
-{{else}}<title>{{.Title}} | {{.Brand}}</title>
+<title>{{.Title}} | {{.Brand}}</title>
 <meta name="description" content="{{.Description}}">
 {{if .Draft}}<meta name="robots" content="noindex">{{end}}
 <link rel="canonical" href="{{.Canonical}}">
@@ -18,13 +16,13 @@
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-{{end}}<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@400;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@400;600;700;800&amp;display=swap">
 <style>{{css}}</style>
 </head>
 <body>
-{{$logo := logo}}<header{{if $logo}} class="pictured"{{end}}>
-<a class="logo" href="{{link ""}}">{{if $logo}}<img src="{{$logo}}" width="905" height="230" alt="{{.Brand}}">{{else}}{{.Brand}}{{end}}</a>
-<nav aria-label="Головне меню">{{$cur := .Slug}}{{range .Pages}}{{if .Menu}}<a href="{{link .Slug}}"{{if eq .Slug $cur}} aria-current="page"{{end}}>{{.Menu}}</a>{{end}}{{end}}</nav>
+<header{{if hasLogo}} class="pictured"{{end}}>
+<a class="logo" href="/">{{if hasLogo}}<img src="/logo.webp" width="905" height="230" alt="{{.Brand}}">{{else}}{{.Brand}}{{end}}</a>
+<nav aria-label="Головне меню">{{$cur := .Slug}}{{range .Pages}}{{if .Menu}}<a href="{{.Path}}"{{if eq .Slug $cur}} aria-current="page"{{end}}>{{.Menu}}</a>{{end}}{{end}}</nav>
 <a class="call" href="tel:{{.Tel}}">{{.Phone}}</a>
 </header>
 <main>{{.Body}}</main>
@@ -35,11 +33,6 @@
 <a href="mailto:{{.Email}}">{{.Email}}</a>
 <span>м. Пустомити</span>
 </footer>
-{{if .Preview}}<script>{
-const show=()=>{const id=location.hash.slice(1)||'home',all=[...document.querySelectorAll('.page')],cur=all.find(p=>p.id==='p-'+id)||all[0];
-all.forEach(p=>p.hidden=p!==cur);
-document.querySelectorAll('nav a').forEach(a=>a.getAttribute('href')==='#'+cur.id.slice(2)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));scrollTo(0,0)};
-addEventListener('hashchange',show);show()}</script>{{end}}
 </body>
 </html>{{end}}
 
