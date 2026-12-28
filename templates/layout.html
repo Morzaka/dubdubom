@@ -22,8 +22,8 @@
 <style>{{css}}</style>
 </head>
 <body>
-<header>
-<a class="logo" href="{{link ""}}">{{.Brand}}</a>
+{{$logo := logo}}<header{{if $logo}} class="pictured"{{end}}>
+<a class="logo" href="{{link ""}}">{{if $logo}}<img src="{{$logo}}" width="905" height="230" alt="{{.Brand}}">{{else}}{{.Brand}}{{end}}</a>
 <nav aria-label="Головне меню">{{$cur := .Slug}}{{range .Pages}}{{if .Menu}}<a href="{{link .Slug}}"{{if eq .Slug $cur}} aria-current="page"{{end}}>{{.Menu}}</a>{{end}}{{end}}</nav>
 <a class="call" href="tel:{{.Tel}}">{{.Phone}}</a>
 </header>

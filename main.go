@@ -139,6 +139,7 @@ func (b *builder) templates() (*template.Template, error) {
 		"todo":   b.todo,
 		"stairs": stairsSVG,
 		"works":  b.works,
+		"logo":   b.logo,
 		"home": func() []Work {
 			s, d := b.works("skhody"), b.works("dveri")
 			if len(s) == 0 {

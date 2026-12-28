@@ -58,6 +58,17 @@ func (b *builder) fromDrive() ([]Work, error) {
 	return works, err
 }
 
+// logo returns the header picture, or "" to show the name as text: the file
+// is not in the repository.
+func (b *builder) logo() string {
+	const name = "logo.webp"
+	if _, err := os.Stat(filepath.Join(b.photoDir, name)); err != nil {
+		return ""
+	}
+	b.used[name] = true
+	return b.photoURL(name)
+}
+
 func (b *builder) photoURL(name string) string {
 	if b.preview {
 		return "photos/" + name

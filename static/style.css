@@ -16,6 +16,8 @@ header,.band,footer{padding-inline:max(16px,calc((100vw - 1180px)/2))}
 .oak{background:var(--oak)}
 header{background:var(--oak);display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px;padding-block:12px}
 .logo{font-size:24px;font-weight:800;color:var(--ink);text-decoration:none;line-height:44px}
+.pictured{background:#fff;padding-block:0}
+.pictured .logo img{display:block;width:auto;height:104px}
 nav{display:flex;flex-wrap:wrap;gap:0 20px}
 nav a{color:var(--ink);text-decoration:none;line-height:44px}
 nav a:hover,nav a[aria-current]{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px}
@@ -53,6 +55,7 @@ dd{margin:6px 0 0}
 footer{background:var(--ink);color:#fbf1df;padding-block:36px;display:flex;flex-wrap:wrap;gap:12px 40px;align-items:baseline}
 footer a{color:#fff}
 footer strong{font-size:20px}
+@media(max-width:1100px){.pictured nav{order:3;width:100%}}
 @media(max-width:860px){
 .hero{grid-template-columns:minmax(0,1fr);padding:0}.hero>div{padding:28px 16px}
 .three,.two{grid-template-columns:minmax(0,1fr)}
@@ -60,4 +63,4 @@ footer strong{font-size:20px}
 .photos{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}
 .hero>img{aspect-ratio:1}
 }
-@media(max-width:600px){nav{order:3;width:100%;gap:0 18px}body{font-size:16px}.btn{width:100%;text-align:center}}
+@media(max-width:600px){.pictured .logo img{height:auto;width:min(58vw,260px)}.pictured{column-gap:12px}nav{order:3;width:100%;gap:0 18px}body{font-size:16px}.btn{width:100%;text-align:center}}
