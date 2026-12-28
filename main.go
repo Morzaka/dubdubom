@@ -313,7 +313,7 @@ func run() error {
 	out := flag.String("out", "public", "output directory")
 	photoDir := flag.String("photos", "photos", "directory with photos of finished work")
 	sync := flag.Bool("sync", false, "download the newest photos from Google Drive, needs GOOGLE_API_KEY")
-	limit := flag.Int("limit", 60, "how many of the newest photos -sync downloads")
+	limit := flag.Int("limit", 25, "how many of the newest photos -sync downloads besides the selected ones")
 	release := flag.Bool("release", false, "fail while open questions remain and allow indexing")
 	preview := flag.String("preview", "", "write all pages to this single file instead")
 	flag.Parse()

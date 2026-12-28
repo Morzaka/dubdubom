@@ -35,7 +35,7 @@ func fakeDrive(t *testing.T) *drive {
 		switch {
 		case strings.HasPrefix(q, "'"+driveFolder+"' in parents") && keys == driveFolder+"/"+driveResourceKey && r.FormValue("pageToken") == "":
 			page["nextPageToken"] = "2"
-			page["files"] = []driveFile{photo("old", 1), photo(hiddenID, 27), {ID: "sub", Name: "Сходи", MimeType: folderType, ResourceKey: "k"}}
+			page["files"] = []driveFile{photo("old", 1), photo(hiddenID, 27), {ID: "0BxSDKLv_aQhDU2l5TWZDUTFzc00", Name: "нет", MimeType: folderType}, {ID: "sub", Name: "Сходи", MimeType: folderType, ResourceKey: "k"}}
 		case strings.HasPrefix(q, "'"+driveFolder+"' in parents") && r.FormValue("pageToken") == "2":
 			web := photo("web", 26)
 			web.Name = "getImage (3).jpg"
@@ -142,5 +142,25 @@ func TestSelectedPhotoFromDrive(t *testing.T) {
 	}
 	if n := strings.Count(string(files["roboty/index.html"]), src); n != 1 {
 		t.Errorf("the works page shows the selected photo %d times", n)
+	}
+}
+
+func TestCrop(t *testing.T) {
+	img := image.NewGray(image.Rect(0, 0, 800, 600))
+	if got := (crop{}).apply(img).Bounds(); got != img.Bounds() {
+		t.Errorf("no crop gives %v", got)
+	}
+	if got, want := (crop{0.25, 0, 1, 0.5}).apply(img).Bounds(), image.Rect(200, 0, 800, 300); got != want {
+		t.Errorf("crop = %v, want %v", got, want)
+	}
+	for page, works := range selected {
+		for _, w := range works {
+			if _, hide := hidden[w.DriveID]; hide || w.DriveID == "" {
+				t.Errorf("%s: %s is hidden or has no Drive id", page, w.Src)
+			}
+			if c := w.Crop; c != (crop{}) && (c.left < 0 || c.top < 0 || c.left >= c.right || c.top >= c.bottom || c.right > 1 || c.bottom > 1) {
+				t.Errorf("%s: bad crop %v", w.Src, c)
+			}
+		}
 	}
 }
