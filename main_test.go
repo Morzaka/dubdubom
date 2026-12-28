@@ -72,3 +72,12 @@ func TestLogoFallsBackToText(t *testing.T) {
 		t.Error("logo file is not used")
 	}
 }
+
+func TestIndexing(t *testing.T) {
+	if got := string(headerRules(false)); !strings.HasPrefix(got, "/*\n") {
+		t.Errorf("draft headers = %q", got)
+	}
+	if got := string(headerRules(true)); strings.HasPrefix(got, "/*") || !strings.Contains(got, "workers.dev/*\n") {
+		t.Errorf("release headers = %q", got)
+	}
+}

@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 // Work is one photo of finished work.
@@ -34,24 +35,39 @@ var selected = map[string][]Work{
 	},
 }
 
+func isSelected(name string) bool {
+	for _, works := range selected {
+		if slices.ContainsFunc(works, func(w Work) bool { return w.Src == name }) {
+			return true
+		}
+	}
+	return false
+}
+
 // works returns the selected photos of a page that are present in the photos
-// directory.
+// directory, put there by hand or by -sync.
 func (b *builder) works(slug string) []Work {
 	var works []Work
 	for _, w := range selected[slug] {
-		if _, err := os.Stat(filepath.Join(b.photoDir, w.Src)); err == nil {
-			b.used[w.Src] = true
-			works = append(works, Work{b.photoURL(w.Src), w.Caption})
+		for _, name := range []string{w.Src, driveDir + "/" + w.Src} {
+			if _, err := os.Stat(filepath.Join(b.photoDir, name)); err == nil {
+				b.used[name] = true
+				works = append(works, Work{b.photoURL(name), w.Caption})
+				break
+			}
 		}
 	}
 	return works
 }
 
-// fromDrive returns the photos that -sync downloaded, newest first.
+// fromDrive returns the other photos that -sync downloaded, newest first.
 func (b *builder) fromDrive() ([]Work, error) {
 	names, err := photoNames(filepath.Join(b.photoDir, driveDir))
 	var works []Work
 	for _, name := range names {
+		if isSelected(name) {
+			continue // shown with its caption by works
+		}
 		b.used[driveDir+"/"+name] = true
 		works = append(works, Work{b.photoURL(driveDir + "/" + name), "Робота майстерні " + brand})
 	}

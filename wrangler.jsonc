@@ -1,0 +1,11 @@
+{
+	// The name must match the Worker's name in the Cloudflare dashboard.
+	"name": "dubdubom",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": true,
+	"preview_urls": false,
+	"assets": {
+		"directory": "./public",
+		"not_found_handling": "404-page"
+	}
+}

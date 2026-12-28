@@ -28,7 +28,23 @@
 Google Drive API, створіть API key і обмежте його лише цим API. Не додавайте
 ключ у репозиторій.
 
-Файл `_redirects` розуміє Cloudflare Pages. Перехід з http і з адреси без www
-на https://www.dubdubom.com.ua/ налаштовується окремо, правилом у Cloudflare.
+Фото з добірки у `works.go` впізнаються за назвою файлу (`skhody-01.jpg`), тож
+копії з такими назвами у «Для сайту» стають на свої місця з підписами.
 
-Ще не зроблено: публікація на Cloudflare й оновлення сайту за розкладом.
+## Публікація на Cloudflare
+
+Сайт публікується як Cloudflare Worker зі статичними файлами, налаштування у
+`wrangler.jsonc`. Build variable: `GOOGLE_API_KEY`, тип Secret. Deploy command:
+`npx wrangler deploy`. Build command:
+
+    go run . -out public                    # проба без фото
+    go run . -sync -out public              # проба з фото, потрібен ключ
+    go run . -sync -release -out public     # бойовий сайт
+
+Без `-release` сайт закритий від пошуку. Технічна адреса `workers.dev` закрита
+завжди. Якщо збірка не вдалася, на сайті лишається попередня версія.
+
+Старі адреси перенаправляє файл `_redirects`. Перехід з http і з адреси без www
+на https://www.dubdubom.com.ua/ налаштовується правилом у Cloudflare.
+
+Ще не зроблено: оновлення сайту за розкладом.

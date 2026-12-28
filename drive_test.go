@@ -24,6 +24,11 @@ func fakeDrive(t *testing.T) *drive {
 	photo := func(id string, d int) driveFile {
 		return driveFile{ID: id, Name: id, MimeType: "image/heic", CreatedTime: day(d), ThumbnailLink: srv.URL + "/thumb/" + id + "=s220"}
 	}
+	selectedPhoto := func(id string, d int) driveFile {
+		f := photo(id, d)
+		f.Name = "skhody-01.jpg"
+		return f
+	}
 	mux.HandleFunc("/files", func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Goog-Api-Key") != "secret" || strings.Contains(r.URL.RawQuery, "secret") {
 			http.Error(w, "bad key", http.StatusForbidden)
@@ -40,7 +45,7 @@ func fakeDrive(t *testing.T) *drive {
 		case strings.HasPrefix(q, "'site' in parents") && r.FormValue("pageToken") == "2":
 			page["files"] = []driveFile{photo("new", 20), {ID: "nothumb", MimeType: "image/png", CreatedTime: day(21)}, photo("../evil", 22)}
 		case strings.HasPrefix(q, "'sub' in parents") && keys == "sub/k":
-			page["files"] = []driveFile{photo("mid", 10)}
+			page["files"] = []driveFile{photo("mid", 10), selectedPhoto("a", 0), selectedPhoto("b", -1)}
 		default:
 			http.Error(w, "unexpected "+q, http.StatusBadRequest)
 			return
@@ -62,14 +67,14 @@ func TestSync(t *testing.T) {
 	os.MkdirAll(dir, 0o755)
 	os.WriteFile(filepath.Join(dir, "removed-in-drive.jpg"), nil, 0o644)
 
-	if err := fakeDrive(t).sync(t.Context(), dir, 10, t.Logf); err != nil {
+	if err := fakeDrive(t).sync(t.Context(), dir, 3, t.Logf); err != nil {
 		t.Fatal(err)
 	}
 	got, err := photoNames(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"20261220-000000-new.jpg", "20261210-000000-mid.jpg", "20261201-000000-old.jpg"}
+	want := []string{"skhody-01.jpg", "20261220-000000-new.jpg", "20261210-000000-mid.jpg"}
 	if !slices.Equal(got, want) {
 		t.Errorf("photos = %v, want %v", got, want)
 	}
@@ -123,5 +128,23 @@ func TestKeyStaysPrivate(t *testing.T) {
 				t.Errorf("key leaked, error: %v", err)
 			}
 		})
+	}
+}
+
+func TestSelectedPhotoFromDrive(t *testing.T) {
+	photos := t.TempDir()
+	if err := fakeDrive(t).sync(t.Context(), filepath.Join(photos, driveDir), 10, t.Logf); err != nil {
+		t.Fatal(err)
+	}
+	files, err := (&builder{photoDir: photos, used: map[string]bool{}}).site()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const src = `src="/photos/drive/skhody-01.jpg"`
+	if !strings.Contains(string(files["index.html"]), src) {
+		t.Error("the home page does not show the selected photo")
+	}
+	if n := strings.Count(string(files["roboty/index.html"]), src); n != 1 {
+		t.Errorf("the works page shows the selected photo %d times", n)
 	}
 }

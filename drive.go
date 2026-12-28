@@ -204,6 +204,25 @@ func (d *drive) download(ctx context.Context, f driveFile, path string) error {
 	return out.Close()
 }
 
+// newest cuts images, sorted newest first, to limit. The selected photos stay
+// however old they are; of several with one name only the newest does.
+func newest(images []driveFile, limit int) []driveFile {
+	var kept []driveFile
+	seen := map[string]bool{}
+	for _, f := range images {
+		if isSelected(f.Name) {
+			if !seen[f.Name] {
+				seen[f.Name] = true
+				kept = append(kept, f)
+			}
+		} else if limit > 0 {
+			limit--
+			kept = append(kept, f)
+		}
+	}
+	return kept
+}
+
 // sync replaces dir with the newest photos from Drive. On any failure to read
 // the folder, or if it yields no photos, dir stays as it was.
 func (d *drive) sync(ctx context.Context, dir string, limit int, logf func(string, ...any)) error {
@@ -215,9 +234,7 @@ func (d *drive) sync(ctx context.Context, dir string, limit int, logf func(strin
 	if err != nil {
 		return err
 	}
-	if len(images) > limit {
-		images = images[:limit]
-	}
+	images = newest(images, limit)
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 		return err
 	}
@@ -233,6 +250,9 @@ func (d *drive) sync(ctx context.Context, dir string, limit int, logf func(strin
 	for _, f := range images {
 		// The date first, so that sorting by name is sorting by age.
 		name := f.CreatedTime.UTC().Format("20060102-150405") + "-" + f.ID + ".jpg"
+		if isSelected(f.Name) {
+			name = f.Name
+		}
 		if err := d.download(ctx, f, filepath.Join(tmp, name)); err != nil {
 			logf("skipped photo %q: %v", f.Name, err)
 			os.Remove(filepath.Join(tmp, name))
