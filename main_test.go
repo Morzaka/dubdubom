@@ -7,7 +7,7 @@ import (
 )
 
 func TestSite(t *testing.T) {
-	files, err := (&builder{}).site()
+	files, err := (&builder{used: map[string]bool{}}).site()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestSite(t *testing.T) {
 }
 
 func TestReleaseRefusesOpenQuestions(t *testing.T) {
-	if _, err := (&builder{release: true}).site(); err == nil {
+	if _, err := (&builder{release: true, used: map[string]bool{}}).site(); err == nil {
 		t.Fatal("release build passed with open questions")
 	}
 }

@@ -2,13 +2,13 @@
 <p>Зручно, якщо перед дзвінком ви маєте розміри отвору або кілька фото місця.</p>
 <div class="btns"><a class="btn" href="tel:{{.Tel}}">Подзвонити {{.Phone}}</a></div></section>{{end}}
 
-{{define "gallery"}}<div class="photos">{{if .Photos}}{{range .Photos}}<img src="/photos/{{.}}" alt="Робота майстерні {{$.Brand}}" loading="lazy">{{end}}{{else}}{{range $c := .Pages}}{{if or (eq .Slug "skhody") (eq .Slug "dveri") (eq .Slug "mebli")}}<div class="ph">Тут буде фото: {{.Menu}}</div><div class="ph">Тут буде фото: {{.Menu}}</div>{{end}}{{end}}{{end}}</div>{{end}}
+{{define "gallery"}}<div class="photos">{{range .}}<figure><img src="{{.Src}}" alt="{{.Caption}}" loading="lazy"><figcaption>{{.Caption}}</figcaption></figure>{{else}}<div class="ph">Тут будуть фото робіт</div>{{end}}</div>{{end}}
 
 {{define "home"}}<section class="hero"><div>
 <h1>Дерев'яні сходи та двері на замовлення у Львові</h1>
 <p>Ми невелика столярна майстерня в Пустомитах під Львовом. Робимо сходи та двері з дерева за вашими розмірами, переважно з дуба. Самі міряємо, виготовляємо, фарбуємо і встановлюємо.</p>
 <div class="btns"><a class="btn" href="tel:{{.Tel}}">Подзвонити {{.Phone}}</a><a class="btn alt" href="{{link "roboty"}}">Подивитися роботи</a></div>
-</div>{{stairs}}</section>
+</div>{{range first 1 (works "skhody")}}<img src="{{.Src}}" alt="{{.Caption}}">{{else}}{{stairs}}{{end}}</section>
 <section class="band"><h2>Що ми робимо</h2><div class="three">
 <div><h3>Сходи</h3><p>Повністю дерев'яні або обшивка бетонних сходів і металевого каркаса.</p><p><a href="{{link "skhody"}}">Дубові сходи</a><br><a href="{{link "obshyvka-betonnykh-skhodiv"}}">Обшивка бетонних сходів</a></p></div>
 <div><h3>Двері</h3><p>З дерева різних порід або з МДФ, за розміром вашого отвору.</p><p><a href="{{link "dveri"}}">Двері на замовлення</a></p></div>
@@ -20,13 +20,14 @@
 <li>Разом обираємо модель, породу дерева й колір, після чого рахуємо ціну.</li>
 <li>Виготовляємо й фарбуємо в майстерні.</li>
 <li>Привозимо та встановлюємо.</li></ol></section>
-<section class="band"><h2>Останні роботи</h2>{{template "gallery" .}}<p style="margin-top:20px"><a href="{{link "roboty"}}">Усі роботи</a></p></section>
+<section class="band"><h2>Наші роботи</h2>{{template "gallery" (home)}}<p style="margin-top:20px"><a href="{{link "roboty"}}">Усі роботи</a></p></section>
 <section class="band pale"><h2>Де працюємо</h2><p>Львів, Пустомити та околиці. Якщо ви далі, зателефонуйте, і ми скажемо, чи зможемо приїхати.</p></section>
 {{template "callband" .}}{{end}}
 
 {{define "skhody"}}<section class="band oak"><h1>Дубові сходи на замовлення у Львові та околицях</h1>
 <p class="lead">Робимо сходи, найчастіше дубові, під конкретний будинок: міряємо на місці, рахуємо зручний крок і враховуємо майбутню підлогу. Усю роботу, від дошки до монтажу, виконують двоє майстрів.</p>
 <div class="btns"><a class="btn" href="tel:{{.Tel}}">Домовитися про замір: {{.Phone}}</a></div></section>
+<section class="band"><h2>Наші сходи</h2>{{template "gallery" (first 6 (works "skhody"))}}<p style="margin-top:20px"><a href="{{link "roboty"}}">Усі роботи</a></p></section>
 <section class="band"><h2>Які сходи робимо</h2><div class="three" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
 <div><h3 style="font-size:20px">Повністю дерев'яні</h3><p>Несуть себе самі, бетонна основа не потрібна.</p></div>
 <div><h3>На бетонній основі</h3><p>Обшиваємо готові бетонні сходи деревом. <a href="{{link "obshyvka-betonnykh-skhodiv"}}">Докладніше про обшивку</a></p></div>
@@ -58,9 +59,10 @@
 {{define "dveri"}}<section class="band oak"><h1>Дерев'яні двері на замовлення у Львові та околицях</h1>
 <p class="lead">Робимо двері під ваш отвір, зокрема нестандартного розміру: повністю з дерева або з МДФ. Якщо замовляєте разом зі сходами, підберемо один колір.</p>
 <div class="btns"><a class="btn" href="tel:{{.Tel}}">Замовити двері: {{.Phone}}</a></div></section>
+<section class="band"><h2>Наші двері</h2>{{template "gallery" (works "dveri")}}</section>
 <section class="band"><div class="two">
 <div><h2>Матеріал і колір</h2><p>Двері бувають повністю дерев'яні, з різних порід дерева, або з МДФ.</p><p>Колір підбираємо під підлогу, сходи або меблі.</p></div>
-<div><h2>Які двері робимо</h2><p>Міжкімнатні двері з дерева або МДФ. {{todo "чи робимо вхідні, розсувні, двері зі склом"}}</p></div></div></section>
+<div><h2>Які двері робимо</h2><p>Міжкімнатні двері з дерева або МДФ, глухі та зі скляними вставками. {{todo "чи робимо вхідні та розсувні двері"}}</p></div></div></section>
 <section class="band pale"><h2>Що входить у замовлення</h2><p>Беремо на себе все:</p><ul>
 <li>виїзд на об'єкт і заміри;</li><li>закупівлю матеріалу;</li><li>виготовлення;</li><li>доставку та встановлення.</li></ul><p style="margin-top:16px">Комплект міжкімнатних дверей з МДФ робимо «під ключ»: заміри, дверний блок, фурнітура, доставка та монтаж.</p></section>
 <section class="band"><h2>Часті запитання</h2><dl>
@@ -77,7 +79,9 @@
 
 {{define "roboty"}}<section class="band oak"><h1>Наші роботи: сходи, двері, меблі</h1>
 <p class="lead">Усе на цих фото зроблено в нашій майстерні. Сподобалася якась робота? Зателефонуйте й опишіть її, зробимо схожу під ваші розміри.</p></section>
-<section class="band">{{template "gallery" .}}</section>
+<section class="band"><h2>Сходи</h2>{{template "gallery" (works "skhody")}}</section>
+<section class="band pale"><h2>Двері</h2>{{template "gallery" (works "dveri")}}</section>
+{{with drive}}<section class="band"><h2>Нові роботи</h2>{{template "gallery" .}}</section>{{end}}
 {{template "callband" .}}{{end}}
 
 {{define "tsina"}}<section class="band oak"><h1>Від чого залежить ціна дерев'яних сходів</h1>
