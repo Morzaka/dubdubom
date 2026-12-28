@@ -21,7 +21,7 @@
 </head>
 <body>
 <header>
-<a class="logo" href="/"><img src="/logo.webp" width="905" height="230" alt="{{.Brand}}"></a>
+<a class="logo" href="/"><img src="/logo.svg" width="905" height="230" alt="{{.Brand}}"></a>
 <nav aria-label="Головне меню">{{$cur := .Slug}}{{range .Pages}}{{if .Menu}}<a href="{{.Path}}"{{if eq .Slug $cur}} aria-current="page"{{end}}>{{.Menu}}</a>{{end}}{{end}}</nav>
 <a class="call" href="tel:{{.Tel}}">{{.Phone}}</a>
 </header>
@@ -33,6 +33,7 @@
 <a href="mailto:{{.Email}}">{{.Email}}</a>
 <span>м. Пустомити</span>
 </footer>
+<script src="/logo.js" defer></script>
 </body>
 </html>{{end}}
 
