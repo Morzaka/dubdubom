@@ -27,9 +27,16 @@ func TestSite(t *testing.T) {
 			t.Errorf("%s: %d h1 elements", name, n)
 		}
 		for _, m := range href.FindAllStringSubmatch(html, -1) {
-			if _, ok := files[strings.TrimPrefix(m[1]+"index.html", "/")]; !ok {
+			target := strings.TrimPrefix(m[1], "/")
+			if target == "" || strings.HasSuffix(target, "/") {
+				target += "index.html"
+			}
+			if _, ok := files[target]; !ok {
 				t.Errorf("%s: broken link %s", name, m[1])
 			}
+		}
+		if !strings.Contains(html, `<link rel="icon" href="/favicon.ico"`) {
+			t.Errorf("%s: no icon", name)
 		}
 		if !strings.Contains(html, `"telephone":"+380973530191"`) && !strings.Contains(html, `"telephone":"\u002b380973530191"`) {
 			t.Errorf("%s: no business data", name)
