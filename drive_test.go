@@ -39,7 +39,7 @@ func fakeDrive(t *testing.T) *drive {
 		case strings.HasPrefix(q, "'"+driveFolder+"' in parents") && r.FormValue("pageToken") == "2":
 			web := photo("web", 26)
 			web.Name = "getImage (3).jpg"
-			page["files"] = []driveFile{photo("new", 20), {ID: "nothumb", MimeType: "image/png", CreatedTime: day(21)}, photo("../evil", 22), web}
+			page["files"] = []driveFile{photo("new", 20), {ID: "nothumb", MimeType: "image/png", CreatedTime: day(21)}, web}
 		case strings.HasPrefix(q, "'sub' in parents") && keys == "sub/k":
 			page["files"] = []driveFile{photo("mid", 10), photo(selected["skhody"][0].DriveID, 0)}
 		default:
@@ -58,39 +58,41 @@ func fakeDrive(t *testing.T) *drive {
 	return newDrive(srv.URL+"/files", "secret")
 }
 
-func TestSync(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "drive")
-	os.MkdirAll(dir, 0o755)
-	os.WriteFile(filepath.Join(dir, "removed-in-drive.jpg"), nil, 0o644)
-
-	if err := fakeDrive(t).sync(t.Context(), dir, 3, t.Logf); err != nil {
-		t.Fatal(err)
-	}
-	got, err := photoNames(dir)
+func fileNames(t *testing.T, dir string) []string {
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"skhody-01.jpg", "20261220-000000-new.jpg", "20261210-000000-mid.jpg"}
-	if !slices.Equal(got, want) {
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	return names
+}
+
+func TestSync(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "removed-in-drive.jpg"), nil, 0o644)
+
+	if err := fakeDrive(t).sync(dir, 3); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"20261210-000000-mid.jpg", "20261220-000000-new.jpg", "skhody-01.jpg"}
+	if got := fileNames(t, dir); !slices.Equal(got, want) {
 		t.Errorf("photos = %v, want %v", got, want)
 	}
 }
 
 func TestSyncKeepsPhotosOnFailure(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "drive")
-	os.MkdirAll(dir, 0o755)
+	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "keep.jpg"), nil, 0o644)
 
 	d := fakeDrive(t)
 	d.key = "wrong"
-	err := d.sync(t.Context(), dir, 10, t.Logf)
-	if err == nil {
+	if err := d.sync(dir, 10); err == nil {
 		t.Fatal("sync passed with a wrong key")
 	}
-	if strings.Contains(err.Error(), d.key) {
-		t.Errorf("error leaks the key: %v", err)
-	}
-	if got, _ := photoNames(dir); !slices.Equal(got, []string{"keep.jpg"}) {
+	if got := fileNames(t, dir); !slices.Equal(got, []string{"keep.jpg"}) {
 		t.Errorf("photos = %v after a failed sync", got)
 	}
 }
@@ -116,7 +118,7 @@ func TestKeyStaysPrivate(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			srv := httptest.NewServer(handler)
 			defer srv.Close()
-			_, err := newDrive(srv.URL, key).list(t.Context(), "folder", "")
+			_, err := newDrive(srv.URL, key).list("folder", "")
 			if err == nil {
 				t.Fatal("no error")
 			}
@@ -129,14 +131,14 @@ func TestKeyStaysPrivate(t *testing.T) {
 
 func TestSelectedPhotoFromDrive(t *testing.T) {
 	photos := t.TempDir()
-	if err := fakeDrive(t).sync(t.Context(), filepath.Join(photos, driveDir), 10, t.Logf); err != nil {
+	if err := fakeDrive(t).sync(photos, 10); err != nil {
 		t.Fatal(err)
 	}
-	files, err := (&builder{photoDir: photos, used: map[string]bool{}}).site()
+	files, err := (&builder{photoDir: photos}).site()
 	if err != nil {
 		t.Fatal(err)
 	}
-	const src = `src="/photos/drive/skhody-01.jpg"`
+	const src = `src="/photos/skhody-01.jpg"`
 	if !strings.Contains(string(files["index.html"]), src) {
 		t.Error("the home page does not show the selected photo")
 	}

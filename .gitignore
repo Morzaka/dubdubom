@@ -1,8 +1,7 @@
 /public/
 /.wrangler/
-/node_modules/
-/preview.html
 /photos/
+/static/root/logo.webp
 # secrets
 .env*
 *.key

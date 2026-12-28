@@ -1,8 +1,7 @@
 package main
 
 import (
-	"cmp"
-	"context"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +9,7 @@ import (
 	"image/jpeg"
 	_ "image/png"
 	"io"
+	"log"
 	"math"
 	"net/http"
 	"net/url"
@@ -27,10 +27,9 @@ const (
 	driveAPI         = "https://www.googleapis.com/drive/v3/files"
 	driveFolder      = "0BxSDKLv_aQhDckNzdUp4YkdEdTA"
 	driveResourceKey = "0-YW3GqPbMLtuaUYp1wRXSNA"
-	driveDir         = "drive" // subdirectory of photos for them
 	folderType       = "application/vnd.google-apps.folder"
 	photoWidth       = 1600
-	maxFolders       = 500
+	newPhotos        = 25 // shown besides the selected ones
 )
 
 type driveFile struct {
@@ -64,13 +63,10 @@ func newDrive(api, key string) *drive {
 	}}
 }
 
-var (
-	safeID    = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
-	thumbSize = regexp.MustCompile(`=s\d+$`)
-)
+var thumbSize = regexp.MustCompile(`=s\d+$`)
 
 // list returns the direct children of a folder: images and subfolders.
-func (d *drive) list(ctx context.Context, folder, resourceKey string) ([]driveFile, error) {
+func (d *drive) list(folder, resourceKey string) ([]driveFile, error) {
 	var files []driveFile
 	for token := ""; ; {
 		q := url.Values{
@@ -81,7 +77,7 @@ func (d *drive) list(ctx context.Context, folder, resourceKey string) ([]driveFi
 		if token != "" {
 			q.Set("pageToken", token)
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, d.api+"?"+q.Encode(), nil)
+		req, err := http.NewRequest(http.MethodGet, d.api+"?"+q.Encode(), nil)
 		if err != nil {
 			return nil, err
 		}
@@ -118,48 +114,44 @@ func (d *drive) get(req *http.Request) (io.ReadCloser, error) {
 	if res.StatusCode != http.StatusOK {
 		msg, _ := io.ReadAll(io.LimitReader(res.Body, 500))
 		res.Body.Close()
-		text := string(msg)
-		if d.key != "" {
-			text = strings.ReplaceAll(text, d.key, "[key]")
-		}
-		return nil, fmt.Errorf("%s: %s", res.Status, text)
+		return nil, fmt.Errorf("%s: %s", res.Status, strings.ReplaceAll(string(msg), d.key, "[key]"))
 	}
 	return res.Body, nil
 }
 
 // images collects the images of a folder and its subfolders, newest first,
-// without the hidden ones.
-func (d *drive) images(ctx context.Context, folder, resourceKey string, logf func(string, ...any)) ([]driveFile, error) {
+// without the unwanted ones.
+func (d *drive) images(folder, resourceKey string) ([]driveFile, error) {
 	var images []driveFile
 	queue := []driveFile{{ID: folder, ResourceKey: resourceKey}}
-	seen := map[string]bool{folder: true}
 	for len(queue) > 0 {
 		dir := queue[0]
 		queue = queue[1:]
-		files, err := d.list(ctx, dir.ID, dir.ResourceKey)
+		files, err := d.list(dir.ID, dir.ResourceKey)
 		if err != nil {
 			return nil, err
 		}
 		for _, f := range files {
-			if !safeID.MatchString(f.ID) || seen[f.ID] {
-				continue
+			why := hidden[f.ID]
+			if _, ok := selectedFile(f); !ok && downloaded.MatchString(f.Name) {
+				why = "named like a picture from the web"
 			}
-			seen[f.ID] = true
-			if why, hide := hidden[f.ID]; hide {
-				logf("not shown: %q (%s): %s", f.Name, f.ID, why)
-				continue
-			}
-			if f.MimeType != folderType {
+			switch {
+			case why != "":
+				log.Printf("not shown: %q (%s): %s", f.Name, f.ID, why)
+			case f.MimeType == folderType:
+				queue = append(queue, f)
+			default:
 				images = append(images, f)
-			} else if queue = append(queue, f); len(seen)-len(images) > maxFolders {
-				return nil, fmt.Errorf("more than %d folders in Drive", maxFolders)
 			}
 		}
 	}
-	slices.SortFunc(images, func(a, b driveFile) int {
-		return cmp.Or(b.CreatedTime.Compare(a.CreatedTime), cmp.Compare(a.ID, b.ID))
-	})
+	slices.SortFunc(images, func(a, b driveFile) int { return b.CreatedTime.Compare(a.CreatedTime) })
 	return images, nil
+}
+
+func selectedFile(f driveFile) (Work, bool) {
+	return findSelected(func(w Work) bool { return w.DriveID == f.ID })
 }
 
 // apply returns the part of img inside the crop.
@@ -180,12 +172,12 @@ func (c crop) apply(img image.Image) image.Image {
 // download saves a web-sized copy. Google renders it, which also covers HEIC
 // photos from phones. Encoding it again drops all metadata, such as the
 // location of a client's home.
-func (d *drive) download(ctx context.Context, f driveFile, c crop, path string) error {
+func (d *drive) download(f driveFile, c crop, path string) error {
 	if f.ThumbnailLink == "" {
 		return errors.New("Drive has no preview of it yet")
 	}
 	link := thumbSize.ReplaceAllString(f.ThumbnailLink, fmt.Sprintf("=s%d", photoWidth))
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
+	req, err := http.NewRequest(http.MethodGet, link, nil)
 	if err != nil {
 		return err
 	}
@@ -198,68 +190,40 @@ func (d *drive) download(ctx context.Context, f driveFile, c crop, path string) 
 	if err != nil {
 		return err
 	}
-	img = c.apply(img)
-	out, err := os.Create(path)
-	if err != nil {
+	var out bytes.Buffer
+	if err := jpeg.Encode(&out, c.apply(img), &jpeg.Options{Quality: 82}); err != nil {
 		return err
 	}
-	if err := jpeg.Encode(out, img, &jpeg.Options{Quality: 82}); err != nil {
-		out.Close()
-		return err
-	}
-	return out.Close()
+	return os.WriteFile(path, out.Bytes(), 0o644)
 }
 
-// publishable drops pictures saved from the web from images, sorted newest
-// first, and cuts the rest to limit. The selected photos stay however old they are.
-func publishable(images []driveFile, limit int, logf func(string, ...any)) []driveFile {
-	var kept []driveFile
-	for _, f := range images {
-		if _, ok := selectedWork(f.ID); !ok {
-			if downloaded.MatchString(f.Name) {
-				logf("not shown: %q (%s): named like a picture from the web", f.Name, f.ID)
-				continue
-			}
-			if limit == 0 {
-				continue
-			}
-			limit--
-		}
-		kept = append(kept, f)
-	}
-	return kept
-}
-
-// sync replaces dir with the newest photos from Drive. On any failure to read
-// the folder, or if it yields no photos, dir stays as it was.
-func (d *drive) sync(ctx context.Context, dir string, limit int, logf func(string, ...any)) error {
-	images, err := d.images(ctx, driveFolder, driveResourceKey, logf)
+// sync fills dir with the selected photos and the newest others, up to limit.
+// If the folder cannot be read, dir stays as it was.
+func (d *drive) sync(dir string, limit int) error {
+	images, err := d.images(driveFolder, driveResourceKey)
 	if err != nil {
 		return err
 	}
-	images = publishable(images, limit, logf)
-	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+	if err := os.RemoveAll(dir); err != nil {
 		return err
 	}
-	tmp, err := os.MkdirTemp(filepath.Dir(dir), ".photos-")
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(tmp)
-	if err := os.Chmod(tmp, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	saved := 0
 	for _, f := range images {
-		// The date first, so that sorting by name is sorting by age.
-		name := f.CreatedTime.UTC().Format("20060102-150405") + "-" + f.ID + ".jpg"
-		w, ok := selectedWork(f.ID)
-		if ok {
-			name = w.Src
+		w, ok := selectedFile(f)
+		name := w.Src
+		if !ok {
+			if limit == 0 {
+				continue
+			}
+			limit--
+			// The date first, so that sorting by name is sorting by age.
+			name = f.CreatedTime.UTC().Format("20060102-150405") + "-" + f.ID + ".jpg"
 		}
-		if err := d.download(ctx, f, w.Crop, filepath.Join(tmp, name)); err != nil {
-			logf("skipped photo %q: %v", f.Name, err)
-			os.Remove(filepath.Join(tmp, name))
+		if err := d.download(f, w.Crop, filepath.Join(dir, name)); err != nil {
+			log.Printf("skipped photo %q: %v", f.Name, err)
 			continue
 		}
 		saved++
@@ -267,23 +231,13 @@ func (d *drive) sync(ctx context.Context, dir string, limit int, logf func(strin
 	if saved == 0 {
 		return errors.New("no photos could be downloaded from Drive")
 	}
-	if err := os.RemoveAll(dir); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, dir); err != nil {
-		return err
-	}
-	logf("%d photos from Drive", saved)
 	return nil
 }
 
-func syncPhotos(dir string, limit int, logf func(string, ...any)) error {
+func syncPhotos(dir string) error {
 	key := strings.TrimSpace(os.Getenv("GOOGLE_API_KEY"))
 	if key == "" {
 		return errors.New("set GOOGLE_API_KEY to download photos, see README.md")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-	defer cancel()
-	d := newDrive(driveAPI, key)
-	return d.sync(ctx, dir, limit, logf)
+	return newDrive(driveAPI, key).sync(dir, newPhotos)
 }

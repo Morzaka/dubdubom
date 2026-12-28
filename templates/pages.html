@@ -2,20 +2,20 @@
 <p>Зручно, якщо перед дзвінком ви маєте розміри отвору або кілька фото місця.</p>
 <div class="btns"><a class="btn" href="tel:{{.Tel}}">Подзвонити {{.Phone}}</a></div></section>{{end}}
 
-{{define "gallery"}}<div class="photos">{{range .}}<figure><img src="{{.Src}}" alt="{{.Caption}}" loading="lazy"><figcaption>{{.Caption}}</figcaption></figure>{{else}}<div class="ph">Тут будуть фото робіт</div>{{end}}</div>{{end}}
+{{define "gallery"}}<div class="photos">{{range .}}<figure><img src="/photos/{{.Src}}" alt="{{.Caption}}" loading="lazy"><figcaption>{{.Caption}}</figcaption></figure>{{else}}<div class="ph">Тут будуть фото робіт</div>{{end}}</div>{{end}}
 
 {{define "notfound"}}<section class="band"><h1>Такої сторінки немає</h1>
-<p class="lead">Можливо, адреса змінилася. Подивіться <a href="{{link "skhody"}}">сходи</a>, <a href="{{link "dveri"}}">двері</a> або <a href="{{link "roboty"}}">наші роботи</a>.</p></section>{{end}}
+<p class="lead">Можливо, адреса змінилася. Подивіться <a href="/skhody/">сходи</a>, <a href="/dveri/">двері</a> або <a href="/roboty/">наші роботи</a>.</p></section>{{end}}
 
 {{define "home"}}<section class="hero"><div>
 <h1>Дерев'яні сходи та двері на замовлення у Львові</h1>
 <p>Ми невелика столярна майстерня в Пустомитах під Львовом. Робимо сходи та двері з дерева за вашими розмірами, переважно з дуба. Самі міряємо, виготовляємо, фарбуємо і встановлюємо.</p>
-<div class="btns"><a class="btn" href="tel:{{.Tel}}">Подзвонити {{.Phone}}</a><a class="btn alt" href="{{link "roboty"}}">Подивитися роботи</a></div>
-</div>{{range first 1 (works "skhody")}}<img src="{{.Src}}" alt="{{.Caption}}">{{else}}{{stairs}}{{end}}</section>
+<div class="btns"><a class="btn" href="tel:{{.Tel}}">Подзвонити {{.Phone}}</a><a class="btn alt" href="/roboty/">Подивитися роботи</a></div>
+</div>{{range first 1 (works "skhody")}}<img src="/photos/{{.Src}}" alt="{{.Caption}}">{{else}}<div class="ph">Тут буде фото сходів</div>{{end}}</section>
 <section class="band"><h2>Що ми робимо</h2><div class="three">
-<div><h3>Сходи</h3><p>Повністю дерев'яні або обшивка бетонних сходів і металевого каркаса.</p><p><a href="{{link "skhody"}}">Дубові сходи</a><br><a href="{{link "obshyvka-betonnykh-skhodiv"}}">Обшивка бетонних сходів</a></p></div>
-<div><h3>Двері</h3><p>З дерева різних порід або з МДФ, за розміром вашого отвору.</p><p><a href="{{link "dveri"}}">Двері на замовлення</a></p></div>
-<div><h3>Меблі</h3><p>Комоди, столи та інші окремі замовлення.</p><p><a href="{{link "mebli"}}">Про меблі</a></p></div>
+<div><h3>Сходи</h3><p>Повністю дерев'яні або обшивка бетонних сходів і металевого каркаса.</p><p><a href="/skhody/">Дубові сходи</a><br><a href="/obshyvka-betonnykh-skhodiv/">Обшивка бетонних сходів</a></p></div>
+<div><h3>Двері</h3><p>З дерева різних порід або з МДФ, за розміром вашого отвору.</p><p><a href="/dveri/">Двері на замовлення</a></p></div>
+<div><h3>Меблі</h3><p>Комоди, столи та інші окремі замовлення.</p><p><a href="/mebli/">Про меблі</a></p></div>
 </div></section>
 <section class="band pale"><h2>Як ми працюємо</h2><ol class="steps">
 <li>Ви телефонуєте й розповідаєте, що потрібно.</li>
@@ -23,24 +23,24 @@
 <li>Разом обираємо модель, породу дерева й колір, після чого рахуємо ціну.</li>
 <li>Виготовляємо й фарбуємо в майстерні.</li>
 <li>Привозимо та встановлюємо.</li></ol></section>
-<section class="band"><h2>Наші роботи</h2>{{template "gallery" (home)}}<p style="margin-top:20px"><a href="{{link "roboty"}}">Усі роботи</a></p></section>
+<section class="band"><h2>Наші роботи</h2>{{template "gallery" (home)}}<p style="margin-top:20px"><a href="/roboty/">Усі роботи</a></p></section>
 <section class="band pale"><h2>Де працюємо</h2><p>Львів, Пустомити та околиці. Якщо ви далі, зателефонуйте, і ми скажемо, чи зможемо приїхати.</p></section>
 {{template "callband" .}}{{end}}
 
 {{define "skhody"}}<section class="band oak"><h1>Дубові сходи на замовлення у Львові та околицях</h1>
 <p class="lead">Робимо сходи, найчастіше дубові, під конкретний будинок: міряємо на місці, рахуємо зручний крок і враховуємо майбутню підлогу. Усю роботу, від дошки до монтажу, виконують двоє майстрів.</p>
 <div class="btns"><a class="btn" href="tel:{{.Tel}}">Домовитися про замір: {{.Phone}}</a></div></section>
-<section class="band"><h2>Наші сходи</h2>{{template "gallery" (first 6 (works "skhody"))}}<p style="margin-top:20px"><a href="{{link "roboty"}}">Усі роботи</a></p></section>
+<section class="band"><h2>Наші сходи</h2>{{template "gallery" (first 6 (works "skhody"))}}<p style="margin-top:20px"><a href="/roboty/">Усі роботи</a></p></section>
 <section class="band"><h2>Які сходи робимо</h2><div class="three" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
 <div><h3 style="font-size:20px">Повністю дерев'яні</h3><p>Несуть себе самі, бетонна основа не потрібна.</p></div>
-<div><h3>На бетонній основі</h3><p>Обшиваємо готові бетонні сходи деревом. <a href="{{link "obshyvka-betonnykh-skhodiv"}}">Докладніше про обшивку</a></p></div>
+<div><h3>На бетонній основі</h3><p>Обшиваємо готові бетонні сходи деревом. <a href="/obshyvka-betonnykh-skhodiv/">Докладніше про обшивку</a></p></div>
 <div><h3>На металевому каркасі</h3><p>Обшиваємо каркас, а якщо треба, спершу його укріплюємо.</p></div></div></section>
 <section class="band pale"><div class="two">
 <div><h2>З якого дерева</h2><p>Найчастіше працюємо з дубом: він твердий і добре тримає щоденне навантаження. Популярний варіант також сходи з ясеня.</p><p>Якщо у вас є своя суха деревина, можемо зробити сходи з неї, і це помітно здешевить замовлення.</p></div>
 <div><h2>Фарбування</h2><p>Ґрунтуємо, тонуємо в потрібний колір і вкриваємо двома шарами лаку. Фарбуємо в майстерні, тому у вас удома немає пилу й запаху від цих робіт.</p></div>
 <div><h2>Монтаж</h2><p>Монтаж зазвичай триває від 5 робочих днів. У приміщенні має бути стала температура 16–21 °C і вологість 40–65 %, тому вологі роботи краще закінчити заздалегідь.</p></div></div></section>
 <section class="band"><h2>Часті запитання</h2><dl>
-<div><dt>Скільки коштують сходи?</dt><dd>Сходи з ясеня коштують від {{.StepPrice}} за сходинку. У суму входять замір, матеріали, фарбування в обраний колір, покриття лаком і монтаж. Поворотні клинові сходинки дорожчі. Точну ціну називаємо після заміру. <a href="{{link "tsina"}}">Від чого залежить ціна</a></dd></div>
+<div><dt>Скільки коштують сходи?</dt><dd>Сходи з ясеня коштують від {{.StepPrice}} за сходинку. У суму входять замір, матеріали, фарбування в обраний колір, покриття лаком і монтаж. Поворотні клинові сходинки дорожчі. Точну ціну називаємо після заміру. <a href="/tsina/">Від чого залежить ціна</a></dd></div>
 <div><dt>Скільки чекати?</dt><dd>Від заміру до готових сходів зазвичай минає 15 робочих днів.</dd></div>
 <div><dt>Коли замовляти замір?</dt><dd>Коли готовий отвір і відомо, якою буде підлога: ламінат, плитка чи паркет. Товщина підлоги впливає на висоту першої та останньої сходинки.</dd></div>
 <div><dt>Чому сходи скриплять?</dt><dd>Найчастіше через дешевий клей і погану підгонку деталей. Тому ми підганяємо деталі в майстерні, а не на об'єкті з готових щитів.</dd></div></dl></section>
@@ -78,13 +78,13 @@
 <p class="lead">Основна наша робота це сходи та двері, але робимо й меблі з дерева за вашими розмірами, наприклад комоди та столи.</p>
 <p>Зателефонуйте й розкажіть, що потрібно, а ми скажемо, чи візьмемося.</p>
 <div class="btns"><a class="btn" href="tel:{{.Tel}}">Подзвонити {{.Phone}}</a></div></section>
-<section class="band"><h2>Також робимо</h2><p><a href="{{link "skhody"}}">Дубові сходи на замовлення</a><br><a href="{{link "dveri"}}">Дерев'яні двері на замовлення</a></p></section>{{end}}
+<section class="band"><h2>Також робимо</h2><p><a href="/skhody/">Дубові сходи на замовлення</a><br><a href="/dveri/">Дерев'яні двері на замовлення</a></p></section>{{end}}
 
 {{define "roboty"}}<section class="band oak"><h1>Наші роботи: сходи, двері, меблі</h1>
 <p class="lead">Усе на цих фото зроблено в нашій майстерні. Сподобалася якась робота? Зателефонуйте й опишіть її, зробимо схожу під ваші розміри.</p></section>
 <section class="band"><h2>Сходи</h2>{{template "gallery" (works "skhody")}}</section>
 <section class="band pale"><h2>Двері</h2>{{template "gallery" (works "dveri")}}</section>
-{{with drive}}<section class="band"><h2>Нові роботи</h2>{{template "gallery" .}}</section>{{end}}
+{{with newWorks}}<section class="band"><h2>Нові роботи</h2>{{template "gallery" .}}</section>{{end}}
 {{template "callband" .}}{{end}}
 
 {{define "tsina"}}<section class="band oak"><h1>Від чого залежить ціна дерев'яних сходів</h1>
@@ -99,7 +99,7 @@
 <div><h2>Як заощадити</h2><ul>
 <li>Дайте свою суху деревину, якщо вона є.</li>
 <li>Оберіть простішу форму й прямі балясини замість точених.</li>
-<li>Порадьтеся з нами до того, як <a href="{{link "obshyvka-betonnykh-skhodiv"}}">заливати бетонні сходи</a>.</li></ul></div></div></section>
+<li>Порадьтеся з нами до того, як <a href="/obshyvka-betonnykh-skhodiv/">заливати бетонні сходи</a>.</li></ul></div></div></section>
 <section class="band pale"><div class="two">
 <div><h2>Як порівнювати пропозиції</h2><p>Запитайте, чи входять у суму фарбування, доставка й монтаж. Дешевша пропозиція часто виявляється ціною без фарбування.</p></div>
 <div><h2>Орієнтовні ціни</h2><ul>
