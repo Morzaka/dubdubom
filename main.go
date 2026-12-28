@@ -3,6 +3,7 @@
 //	go run . -out public            draft build, open questions are highlighted
 //	go run . -out public -release   fails while any open question remains
 //	go run . -preview preview.html  all pages in one file, for review
+//	go run . -sync                  first download photos from Google Drive
 package main
 
 import (
@@ -91,6 +92,12 @@ type view struct {
 	Photos                              []string
 	Preview, Draft                      bool
 	Schema                              any
+}
+
+// Latest is the same view with only the newest photos, for the home page.
+func (v view) Latest() view {
+	v.Photos = v.Photos[:min(6, len(v.Photos))]
+	return v
 }
 
 func (b *builder) link(slug string) (template.URL, error) {
@@ -223,6 +230,7 @@ func redirectRules() []byte {
 	return buf.Bytes()
 }
 
+// photoNames lists the photos in dir, newest first: names start with a date.
 func photoNames(dir string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -238,6 +246,8 @@ func photoNames(dir string) ([]string, error) {
 			names = append(names, e.Name())
 		}
 	}
+	slices.Sort(names)
+	slices.Reverse(names)
 	return names, nil
 }
 
@@ -251,10 +261,17 @@ func write(path string, data []byte) error {
 func run() error {
 	out := flag.String("out", "public", "output directory")
 	photoDir := flag.String("photos", "photos", "directory with photos of finished work")
+	sync := flag.Bool("sync", false, "replace the photos with the newest ones from Google Drive, needs GOOGLE_API_KEY")
+	limit := flag.Int("limit", 60, "how many of the newest photos -sync downloads")
 	release := flag.Bool("release", false, "fail while open questions remain and allow indexing")
 	preview := flag.String("preview", "", "write all pages to this single file instead")
 	flag.Parse()
 
+	if *sync {
+		if err := syncPhotos(*photoDir, *limit, log.Printf); err != nil {
+			return err
+		}
+	}
 	b := &builder{preview: *preview != "", release: *release}
 	if b.preview {
 		page, err := b.previewPage()
