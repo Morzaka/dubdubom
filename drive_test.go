@@ -14,8 +14,9 @@ import (
 	"time"
 )
 
-// fakeDrive serves the main folder, two pages of the folder for the site and
-// one subfolder of it.
+const hiddenID = "1cgmCy7_19FanGG6D5r5OE1GR8Ijh2yeC"
+
+// fakeDrive serves two pages of the workshop's folder and one subfolder.
 func fakeDrive(t *testing.T) *drive {
 	mux := http.NewServeMux()
 	srv := httptest.NewServer(mux)
@@ -32,15 +33,15 @@ func fakeDrive(t *testing.T) *drive {
 		q, keys := r.FormValue("q"), r.Header.Get("X-Goog-Drive-Resource-Keys")
 		page := map[string]any{}
 		switch {
-		case strings.HasPrefix(q, "'"+driveFolder+"' in parents") && keys == driveFolder+"/"+driveResourceKey:
-			page["files"] = []driveFile{photo("private", 25), {ID: "other", Name: "Двері", MimeType: folderType}, {ID: "site", Name: "для сайту ", MimeType: folderType, ResourceKey: "s"}}
-		case strings.HasPrefix(q, "'site' in parents") && keys == "site/s" && r.FormValue("pageToken") == "":
+		case strings.HasPrefix(q, "'"+driveFolder+"' in parents") && keys == driveFolder+"/"+driveResourceKey && r.FormValue("pageToken") == "":
 			page["nextPageToken"] = "2"
-			page["files"] = []driveFile{photo("old", 1), {ID: "sub", MimeType: folderType, ResourceKey: "k"}}
-		case strings.HasPrefix(q, "'site' in parents") && r.FormValue("pageToken") == "2":
-			page["files"] = []driveFile{photo("new", 20), {ID: "nothumb", MimeType: "image/png", CreatedTime: day(21)}, photo("../evil", 22)}
+			page["files"] = []driveFile{photo("old", 1), photo(hiddenID, 27), {ID: "sub", Name: "Сходи", MimeType: folderType, ResourceKey: "k"}}
+		case strings.HasPrefix(q, "'"+driveFolder+"' in parents") && r.FormValue("pageToken") == "2":
+			web := photo("web", 26)
+			web.Name = "getImage (3).jpg"
+			page["files"] = []driveFile{photo("new", 20), {ID: "nothumb", MimeType: "image/png", CreatedTime: day(21)}, photo("../evil", 22), web}
 		case strings.HasPrefix(q, "'sub' in parents") && keys == "sub/k":
-			page["files"] = []driveFile{photo("mid", 10)}
+			page["files"] = []driveFile{photo("mid", 10), photo(selected["skhody"][0].DriveID, 0)}
 		default:
 			http.Error(w, "unexpected "+q, http.StatusBadRequest)
 			return
@@ -62,14 +63,14 @@ func TestSync(t *testing.T) {
 	os.MkdirAll(dir, 0o755)
 	os.WriteFile(filepath.Join(dir, "removed-in-drive.jpg"), nil, 0o644)
 
-	if err := fakeDrive(t).sync(t.Context(), dir, 10, t.Logf); err != nil {
+	if err := fakeDrive(t).sync(t.Context(), dir, 3, t.Logf); err != nil {
 		t.Fatal(err)
 	}
 	got, err := photoNames(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"20261220-000000-new.jpg", "20261210-000000-mid.jpg", "20261201-000000-old.jpg"}
+	want := []string{"skhody-01.jpg", "20261220-000000-new.jpg", "20261210-000000-mid.jpg"}
 	if !slices.Equal(got, want) {
 		t.Errorf("photos = %v, want %v", got, want)
 	}
@@ -123,5 +124,23 @@ func TestKeyStaysPrivate(t *testing.T) {
 				t.Errorf("key leaked, error: %v", err)
 			}
 		})
+	}
+}
+
+func TestSelectedPhotoFromDrive(t *testing.T) {
+	photos := t.TempDir()
+	if err := fakeDrive(t).sync(t.Context(), filepath.Join(photos, driveDir), 10, t.Logf); err != nil {
+		t.Fatal(err)
+	}
+	files, err := (&builder{photoDir: photos, used: map[string]bool{}}).site()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const src = `src="/photos/drive/skhody-01.jpg"`
+	if !strings.Contains(string(files["index.html"]), src) {
+		t.Error("the home page does not show the selected photo")
+	}
+	if n := strings.Count(string(files["roboty/index.html"]), src); n != 1 {
+		t.Errorf("the works page shows the selected photo %d times", n)
 	}
 }

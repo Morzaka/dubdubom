@@ -139,6 +139,7 @@ func (b *builder) templates() (*template.Template, error) {
 		"todo":   b.todo,
 		"stairs": stairsSVG,
 		"works":  b.works,
+		"logo":   b.logo,
 		"home": func() []Work {
 			s, d := b.works("skhody"), b.works("dveri")
 			if len(s) == 0 {
@@ -178,11 +179,15 @@ func (b *builder) site() (map[string][]byte, error) {
 			return nil, err
 		}
 	}
+	if files["404.html"], err = b.notFound(t); err != nil {
+		return nil, err
+	}
 	if b.release && len(b.todos) > 0 {
 		return nil, fmt.Errorf("%d open questions remain:\n- %s", len(b.todos), strings.Join(b.todos, "\n- "))
 	}
 	files["sitemap.xml"], err = sitemap()
 	files["_redirects"] = redirectRules()
+	files["_headers"] = headerRules(b.release)
 	robots := "User-agent: *\nAllow: /\nSitemap: " + baseURL + "/sitemap.xml\n"
 	if !b.release {
 		robots = "User-agent: *\nDisallow: /\n"
@@ -207,6 +212,28 @@ func addRootFiles(files map[string][]byte) error {
 		}
 	}
 	return nil
+}
+
+// notFound renders the page that Cloudflare answers unknown addresses with.
+func (b *builder) notFound(t *template.Template) ([]byte, error) {
+	v := b.view(Page{Title: "Сторінку не знайдено"})
+	v.Draft = true // noindex
+	body, err := render(t, "notfound", v)
+	if err != nil {
+		return nil, err
+	}
+	v.Body = template.HTML(body)
+	return render(t, "layout", v)
+}
+
+// headerRules keeps drafts, and always the technical workers.dev address, out
+// of search results.
+func headerRules(release bool) []byte {
+	rules := "https://:worker.:account.workers.dev/*\n  X-Robots-Tag: noindex\n"
+	if !release {
+		rules = "/*\n  X-Robots-Tag: noindex\n"
+	}
+	return []byte(rules)
 }
 
 // previewPage renders all pages into one document that switches on the hash.

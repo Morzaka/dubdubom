@@ -26,11 +26,10 @@ const (
 	driveAPI         = "https://www.googleapis.com/drive/v3/files"
 	driveFolder      = "0BxSDKLv_aQhDckNzdUp4YkdEdTA"
 	driveResourceKey = "0-YW3GqPbMLtuaUYp1wRXSNA"
-	driveSubfolder   = "Для сайту" // only photos put here are published
-	driveDir         = "drive"     // subdirectory of photos for them
+	driveDir         = "drive" // subdirectory of photos for them
 	folderType       = "application/vnd.google-apps.folder"
 	photoWidth       = 1600
-	maxFolders       = 100
+	maxFolders       = 500
 )
 
 type driveFile struct {
@@ -127,21 +126,6 @@ func (d *drive) get(req *http.Request) (io.ReadCloser, error) {
 	return res.Body, nil
 }
 
-// publicFolder finds the subfolder with the photos meant for the site. The
-// folder around it also holds unfinished work and pictures of other people's.
-func (d *drive) publicFolder(ctx context.Context) (driveFile, error) {
-	files, err := d.list(ctx, driveFolder, driveResourceKey)
-	if err != nil {
-		return driveFile{}, err
-	}
-	for _, f := range files {
-		if f.MimeType == folderType && safeID.MatchString(f.ID) && strings.EqualFold(strings.TrimSpace(f.Name), driveSubfolder) {
-			return f, nil
-		}
-	}
-	return driveFile{}, fmt.Errorf("create a folder %q in the shared Drive folder and put the photos for the site there", driveSubfolder)
-}
-
 // images collects the images of a folder and its subfolders, newest first.
 func (d *drive) images(ctx context.Context, folder, resourceKey string) ([]driveFile, error) {
 	var images []driveFile
@@ -204,20 +188,38 @@ func (d *drive) download(ctx context.Context, f driveFile, path string) error {
 	return out.Close()
 }
 
+// publishable drops hidden photos from images, sorted newest first, and cuts
+// the rest to limit. The selected photos stay however old they are.
+func publishable(images []driveFile, limit int, logf func(string, ...any)) []driveFile {
+	var kept []driveFile
+	for _, f := range images {
+		if why, hide := hidden[f.ID]; hide {
+			logf("not shown: %q (%s): %s", f.Name, f.ID, why)
+			continue
+		}
+		if selectedFile(f.ID) == "" {
+			if downloaded.MatchString(f.Name) {
+				logf("not shown: %q (%s): named like a picture from the web", f.Name, f.ID)
+				continue
+			}
+			if limit == 0 {
+				continue
+			}
+			limit--
+		}
+		kept = append(kept, f)
+	}
+	return kept
+}
+
 // sync replaces dir with the newest photos from Drive. On any failure to read
 // the folder, or if it yields no photos, dir stays as it was.
 func (d *drive) sync(ctx context.Context, dir string, limit int, logf func(string, ...any)) error {
-	folder, err := d.publicFolder(ctx)
+	images, err := d.images(ctx, driveFolder, driveResourceKey)
 	if err != nil {
 		return err
 	}
-	images, err := d.images(ctx, folder.ID, folder.ResourceKey)
-	if err != nil {
-		return err
-	}
-	if len(images) > limit {
-		images = images[:limit]
-	}
+	images = publishable(images, limit, logf)
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 		return err
 	}
@@ -233,6 +235,9 @@ func (d *drive) sync(ctx context.Context, dir string, limit int, logf func(strin
 	for _, f := range images {
 		// The date first, so that sorting by name is sorting by age.
 		name := f.CreatedTime.UTC().Format("20060102-150405") + "-" + f.ID + ".jpg"
+		if selected := selectedFile(f.ID); selected != "" {
+			name = selected
+		}
 		if err := d.download(ctx, f, filepath.Join(tmp, name)); err != nil {
 			logf("skipped photo %q: %v", f.Name, err)
 			os.Remove(filepath.Join(tmp, name))

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -47,5 +49,35 @@ func TestSite(t *testing.T) {
 func TestReleaseRefusesOpenQuestions(t *testing.T) {
 	if _, err := (&builder{release: true, used: map[string]bool{}}).site(); err == nil {
 		t.Fatal("release build passed with open questions")
+	}
+}
+
+func TestLogoFallsBackToText(t *testing.T) {
+	dir := t.TempDir()
+	home := func() string {
+		files, err := (&builder{photoDir: dir, used: map[string]bool{}}).site()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(files["index.html"])
+	}
+	const img = `<img src="/photos/logo.webp"`
+	if html := home(); strings.Contains(html, img) || !strings.Contains(html, `<a class="logo" href="/">`+brand+`</a>`) {
+		t.Error("no text name without the logo file")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "logo.webp"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(home(), img) {
+		t.Error("logo file is not used")
+	}
+}
+
+func TestIndexing(t *testing.T) {
+	if got := string(headerRules(false)); !strings.HasPrefix(got, "/*\n") {
+		t.Errorf("draft headers = %q", got)
+	}
+	if got := string(headerRules(true)); strings.HasPrefix(got, "/*") || !strings.Contains(got, "workers.dev/*\n") {
+		t.Errorf("release headers = %q", got)
 	}
 }

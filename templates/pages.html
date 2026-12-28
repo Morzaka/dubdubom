@@ -4,6 +4,9 @@
 
 {{define "gallery"}}<div class="photos">{{range .}}<figure><img src="{{.Src}}" alt="{{.Caption}}" loading="lazy"><figcaption>{{.Caption}}</figcaption></figure>{{else}}<div class="ph">Тут будуть фото робіт</div>{{end}}</div>{{end}}
 
+{{define "notfound"}}<section class="band"><h1>Такої сторінки немає</h1>
+<p class="lead">Можливо, адреса змінилася. Подивіться <a href="{{link "skhody"}}">сходи</a>, <a href="{{link "dveri"}}">двері</a> або <a href="{{link "roboty"}}">наші роботи</a>.</p></section>{{end}}
+
 {{define "home"}}<section class="hero"><div>
 <h1>Дерев'яні сходи та двері на замовлення у Львові</h1>
 <p>Ми невелика столярна майстерня в Пустомитах під Львовом. Робимо сходи та двері з дерева за вашими розмірами, переважно з дуба. Самі міряємо, виготовляємо, фарбуємо і встановлюємо.</p>
