@@ -5,7 +5,6 @@
 	"compatibility_date": "2026-12-01",
 	"workers_dev": true,
 	"preview_urls": false,
-	"previews": {}, // required for builds of other branches
 	"triggers": { "crons": ["0 3 * * *"] }, // UTC; worker.js rebuilds the site
 	"assets": {
 		"binding": "ASSETS",
