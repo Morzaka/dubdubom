@@ -26,7 +26,7 @@ import (
 var assets embed.FS
 
 const (
-	baseURL = "https://www.dubdubom.com.ua"
+	baseURL = "https://dubdubom.com.ua"
 	brand   = "Дуб Дубом"
 	phone   = "097 353 0191"
 	tel     = "+380973530191"
