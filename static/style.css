@@ -9,15 +9,14 @@ h3{font-size:20px;font-weight:600}
 p{margin:0 0 16px;max-width:64ch}
 a{color:var(--blue)}
 :focus-visible{outline:3px solid var(--blue);outline-offset:3px}
-mark{background:#fff27a;color:#231709;padding:1px 6px;border-radius:4px;font-size:.88em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 header,.band,footer{padding-inline:max(16px,calc((100vw - 1180px)/2))}
 .band{padding-block:clamp(40px,6vw,80px)}
 .pale{background:var(--pale)}
 .oak{background:var(--oak)}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px}
-.logo img{display:block;width:auto;height:104px}
-nav{display:flex;flex-wrap:wrap;gap:4px;margin-inline:-12px}
-nav a{color:var(--ink);text-decoration:none;line-height:44px;padding-inline:12px;border-radius:6px}
+.logo img{display:block;width:auto;height:96px}
+nav{display:flex;flex-wrap:wrap;margin-inline:-7px}
+nav a{color:var(--ink);text-decoration:none;line-height:44px;padding-inline:7px;border-radius:6px}
 nav a:hover{background:var(--pale)}
 nav a[aria-current]{background:var(--ink);color:#fff;font-weight:600;view-transition-name:here}
 .call{margin-left:auto;font-weight:700;color:var(--ink);text-decoration:none;line-height:44px;white-space:nowrap}
@@ -51,6 +50,22 @@ dt{font-weight:600;font-size:19px}
 dd{margin:6px 0 0}
 .contacts{font-size:20px;list-style:none;padding:0}
 .contacts b{display:block;font-size:15px;font-weight:400}
+.chats{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.chats a{display:flex;align-items:center;gap:10px;padding:10px 18px;border-radius:6px;background:var(--c);color:#fff;text-decoration:none;font-weight:600}
+.chats svg{width:24px;height:24px;fill:currentColor}
+article>*{max-width:44rem}
+article h1{margin-bottom:28px}
+article h2{font-size:24px;margin:36px 0 14px}
+article ul,article ol{margin-bottom:16px}
+article>img{display:block;height:auto;max-width:100%;margin:24px 0;border-radius:6px}
+article>.designs{max-width:none}
+article>.more{border-top:3px solid var(--oak);padding-top:16px;margin-top:36px}
+.designs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:32px 24px;margin-top:28px}
+.designs>*{color:inherit;text-decoration:none}
+.designs img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:6px}
+.designs h2{font-size:21px;margin:14px 0 6px}
+.designs a:hover h2{text-decoration:underline}
+#chomu-dub img{display:block;width:100%;height:auto;border-radius:6px}
 footer{background:var(--ink);color:#fbf1df;padding-block:36px;display:flex;flex-wrap:wrap;gap:12px 40px;align-items:baseline}
 footer a{color:#fff}
 footer strong{font-size:20px}
@@ -72,7 +87,7 @@ fieldset input:checked{box-shadow:0 0 0 3px var(--blue)}
 .white{line-height:44px;cursor:pointer}
 .white input{width:20px;height:20px;margin:0 8px 0 0;vertical-align:-4px;accent-color:var(--blue)}
 .scene small{flex-basis:100%;font-size:14px;line-height:1.35}
-@media(max-width:1100px){nav{order:3;width:100%}}
+@media(max-width:1211px){nav{order:3;width:100%;gap:4px}}
 @media(max-width:860px){
 .hero{grid-template-columns:minmax(0,1fr);padding:0}.hero>div{padding:28px 16px}
 .three,.two{grid-template-columns:minmax(0,1fr)}
@@ -87,7 +102,7 @@ fieldset input:checked{box-shadow:0 0 0 3px var(--blue)}
 .live .steps{padding:24px 16px 4vh}
 .live .steps li{min-height:30vh}
 }
-@media(max-width:600px){.logo img{height:auto;width:min(58vw,260px)}header{column-gap:12px}nav{padding-bottom:8px}nav a{padding-inline:10px}body{font-size:16px}.btn{width:100%;text-align:center}}
+@media(max-width:600px){.logo img{height:auto;width:min(58vw,260px)}header{column-gap:12px}nav{padding-bottom:8px;gap:0}nav a{padding-inline:8px}nav{margin-inline:-8px}body{font-size:16px}.btn{width:100%;text-align:center}}
 @media(prefers-reduced-motion:reduce){.live .steps li{min-height:0;padding-bottom:20px}}
 /* Pages change like an opening door while the header stays in place. */
 header{background:#fff;view-transition-name:header}

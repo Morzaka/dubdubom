@@ -1,7 +1,7 @@
 // Command dubdubom generates the static site dubdubom.com.ua.
 //
-//	go run . -out public            draft build, open questions are highlighted
-//	go run . -out public -release   fails while any open question remains
+//	go run . -out public            trial build, closed to search engines
+//	go run . -out public -release   the real site
 //	go run . -out public -sync      first downloads photos from Google Drive
 package main
 
@@ -12,6 +12,7 @@ import (
 	"flag"
 	"fmt"
 	"html/template"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -51,6 +52,11 @@ var pages = []Page{
 	{"mebli", "Меблі", "Дерев'яні меблі на замовлення, Львів", "Комоди, столи та інші меблі з дерева за вашими розмірами. Майстерня в Пустомитах під Львовом. Телефон " + phone + ".", ""},
 	{"roboty", "Наші роботи", "Фото наших сходів і дверей", "Фото сходів, дверей і меблів, які ми зробили у своїй майстерні в Пустомитах під Львовом.", ""},
 	{"tsina", "Ціна", "Від чого залежить ціна дерев'яних сходів", "Що входить у ціну дерев'яних сходів: замір, деревина, виготовлення, фарбування, монтаж. І як зробити їх дешевшими.", ""},
+	{"statti", "Статті", "Статті про дерев'яні сходи та меблі", "Як виготовляють дерев'яні сходи, з чого складається ціна, чи кращі бетонні сходи і як вибрати екологічні меблі. Статті майстерні з Пустомитів.", ""},
+	{"statti/yak-vyhotovlyayut-skhody", "", "Як виготовляють дерев'яні сходи: етапи та ціна", "Виготовлення дерев'яних сходів по етапах: замір, деревина, склеювання, шліфування, лакування, монтаж. І з чого складається ціна.", "statti"},
+	{"statti/mif-pro-betonni-skhody", "", "Міф про бетонні сходи: ціна, міцність, скрип", "Чи справді бетонні сходи міцніші й дешевші за дерев'яні і чому вони теж скриплять. Пояснюють майстри зі Львівщини.", "statti"},
+	{"statti/9-dyzayniv-skhodiv", "", "9 цікавих дизайнів дерев'яних сходів з фото", "Дизайн дерев'яних сходів у будинку: класика, модерн, закручені, на одній боковині. Дев'ять прикладів з фото.", "statti"},
+	{"statti/ekolohichni-mebli", "", "Екологічні меблі з дерева: як вибрати", "Чому варто обирати меблі з натурального дерева і як перевірити, чи вони безпечні для здоров'я.", "statti"},
 	{"kontakty", "Контакти", "Контакти майстерні у Пустомитах", "Телефон " + phone + ". Столярна майстерня в Пустомитах, працюємо у Львові та околицях.", ""},
 }
 
@@ -66,7 +72,6 @@ type builder struct {
 	release  bool
 	photoDir string
 	photos   []string // file names, newest first
-	todos    []string
 }
 
 type view struct {
@@ -79,19 +84,12 @@ type view struct {
 	Schema                              any
 }
 
-// todo marks a fact that the workshop has not confirmed yet.
-func (b *builder) todo(q string) template.HTML {
-	b.todos = append(b.todos, q)
-	return template.HTML(`<mark>уточнити: ` + template.HTMLEscapeString(q) + `</mark>`)
-}
-
 func (b *builder) templates() (*template.Template, error) {
 	css, err := assets.ReadFile("static/style.css")
 	if err != nil {
 		return nil, err
 	}
 	return template.New("").Funcs(template.FuncMap{
-		"todo":     b.todo,
 		"works":    b.works,
 		"newWorks": b.newWorks,
 		"home": func() []Work {
@@ -161,23 +159,18 @@ func (b *builder) site() (map[string][]byte, error) {
 	if files["404.html"], err = b.page(t, Page{Title: "Сторінку не знайдено"}, "notfound", true); err != nil {
 		return nil, err
 	}
-	if b.release && len(b.todos) > 0 {
-		return nil, fmt.Errorf("%d open questions remain:\n- %s", len(b.todos), strings.Join(b.todos, "\n- "))
-	}
 	files["sitemap.xml"] = sitemap()
 	files["robots.txt"], files["_headers"] = indexing(b.release)
 
 	const root = "static/root" // copied to the top of the site
-	entries, err := assets.ReadDir(root)
-	if err != nil {
-		return nil, err
-	}
-	for _, e := range entries {
-		if files[e.Name()], err = assets.ReadFile(root + "/" + e.Name()); err != nil {
-			return nil, err
+	err = fs.WalkDir(assets, root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
 		}
-	}
-	return files, nil
+		files[strings.TrimPrefix(path, root+"/")], err = assets.ReadFile(path)
+		return err
+	})
+	return files, err
 }
 
 // indexing returns robots.txt and the Cloudflare headers that keep drafts, and
@@ -203,7 +196,7 @@ func sitemap() []byte {
 func run() error {
 	out := flag.String("out", "public", "output directory")
 	sync := flag.Bool("sync", false, "download photos from Google Drive, needs GOOGLE_API_KEY")
-	release := flag.Bool("release", false, "fail while open questions remain and allow indexing")
+	release := flag.Bool("release", false, "allow search engines to index the site")
 	flag.Parse()
 
 	const photoDir = "photos"
@@ -226,7 +219,7 @@ func run() error {
 			return err
 		}
 	}
-	log.Printf("%d pages, %d photos, %d open questions", len(pages), len(b.photos), len(b.todos))
+	log.Printf("%d pages, %d photos", len(pages), len(b.photos))
 	return nil
 }
 
