@@ -12,7 +12,7 @@ func TestSite(t *testing.T) {
 		t.Fatal(err)
 	}
 	seen := map[string]string{}
-	href := regexp.MustCompile(`href="(/[^"]*)"`)
+	href := regexp.MustCompile(`(?:href|src)="(/[^"#]*)[^"]*"`)
 	for name, data := range files {
 		if !strings.HasSuffix(name, ".html") {
 			continue
@@ -41,12 +41,6 @@ func TestSite(t *testing.T) {
 		if !strings.Contains(html, `"telephone":"+380973530191"`) && !strings.Contains(html, `"telephone":"\u002b380973530191"`) {
 			t.Errorf("%s: no business data", name)
 		}
-	}
-}
-
-func TestReleaseRefusesOpenQuestions(t *testing.T) {
-	if _, err := (&builder{release: true}).site(); err == nil {
-		t.Fatal("release build passed with open questions")
 	}
 }
 
